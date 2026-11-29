@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Builds Asset/data/search-index.json (ShipJobs bot) and Asset/data/post-meta.json (theme).
 
+The search index is public, so it holds only each post's title, labels, search
+description and section headings (no body text): enough for the bot to find and
+link the right post, not enough to reconstruct the article.
+
 The blog's site feed is set to "Short", so it carries no post bodies. This script lists
 posts from the summary feed and reads each post's public page instead, only when the post
 is new or its "updated" stamp changed (earlier results are reused otherwise).
@@ -10,7 +14,7 @@ post-meta.json holds, per post id, only what the theme used to take from the ful
   im = the first other image URL (list thumbnails)
   yt = the first YouTube video id
   d  = the post's data lines (<!--RW|...-->, <!--MT|...-->, <!--TI|...-->)
-  s  = a short plain-text preview
+  s  = a short plain-text preview (home top-up cards)
   up = the post's "updated" stamp (cache key)
 Files are kept when the blog looks unreachable, and rewritten only when they change.
 """
@@ -24,12 +28,12 @@ import urllib.request
 
 FEED = "https://www.shippauljobs.com/feeds/posts/summary?alt=json&max-results=150&start-index=%d"
 INDEX = pathlib.Path("Asset/data/search-index.json")
+INDEX_FORMAT = "summary-v1"  # bump to rebuild every entry
+HEADING_CHARS = 700
 META = pathlib.Path("Asset/data/post-meta.json")
 SOURCES = pathlib.Path(".github/search-sources.json")
 UA = {"User-Agent": "ShipPaulJobs post data builder"}
 MIN_POSTS = 100
-CHUNK_CHARS = 700
-MAX_POST_CHARS = 15000
 PREVIEW_CHARS = 400
 DOC_TYPES = {".pdf", ".docx", ".doc", ".pptx", ".xlsx"}
 DATA_LINE = re.compile(r"<!--(?:RW|MT|TI)\|[\s\S]*?-->")
@@ -75,18 +79,6 @@ def to_text(markup):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", markup))).strip()
 
 
-def chunks(text):
-    out, cur = [], ""
-    for part in re.split(r"(?<=[.!?。])\s+", text[:MAX_POST_CHARS]):
-        if cur and len(cur) + len(part) > CHUNK_CHARS:
-            out.append(cur)
-            cur = ""
-        cur = (cur + " " + part).strip()
-    if cur:
-        out.append(cur)
-    return [c[:CHUNK_CHARS * 2] for c in out]
-
-
 NUM_ENTITY = re.compile(r"&#(x[0-9a-fA-F]+|\d+);")
 
 
@@ -95,6 +87,27 @@ def as_feed(markup):
     markup = markup.replace(' loading="lazy"', "")
     markup = re.sub(r"(/(?:s\d+|w\d+-h\d+)[^/]*?)-rw/", r"\1/", markup)
     return NUM_ENTITY.sub(lambda m: chr(int(m.group(1)[1:], 16) if m.group(1)[0] == "x" else int(m.group(1))), markup)
+
+
+DESC = re.compile(r"<meta content=(?:'([^']*)'|\"([^\"]*)\") name=['\"]description['\"]")
+HEADING = re.compile(r"<h[1-4]\b[^>]*>([\s\S]*?)</h[1-4]>", re.I)
+
+
+def summary_chunks(page, body):
+    """Search description plus the post's section headings: two short chunks per post."""
+    out = []
+    m = DESC.search(page)
+    if m:
+        out.append(html.unescape(m.group(1) or m.group(2) or "").strip())
+    seen, heads = set(), []
+    for h in HEADING.findall(body):
+        t = to_text(h)
+        if t and t.lower() not in seen:
+            seen.add(t.lower())
+            heads.append(t)
+    if heads:
+        out.append(" · ".join(heads)[:HEADING_CHARS])
+    return [c for c in out if c]
 
 
 def meta_of(body, updated):
@@ -116,7 +129,7 @@ def meta_of(body, updated):
     text = to_text(body)
     if text:
         m["s"] = text[:PREVIEW_CHARS]
-    return m, chunks(text)
+    return m
 
 
 def catalog():
@@ -158,7 +171,8 @@ def main():
         print("Only %d posts listed; keeping the existing files." % len(entries), file=sys.stderr)
         return 0
     old_meta = load(META).get("posts", {})
-    old_chunks = {p["u"]: p.get("c", []) for p in load(INDEX).get("posts", [])}
+    old_index = load(INDEX)
+    old_chunks = {p["u"]: p.get("c", []) for p in old_index.get("posts", [])} if old_index.get("format") == INDEX_FORMAT else {}
     meta, posts, fetched, failed = {}, [], 0, 0
     for e in entries:
         pid = e["id"]["$t"].split("post-")[-1]
@@ -172,7 +186,8 @@ def main():
         else:
             body = None
             try:
-                body = post_body(get(link), pid)
+                page = get(link)
+                body = post_body(page, pid)
                 fetched += 1
                 time.sleep(0.3)
             except Exception as exc:
@@ -184,7 +199,7 @@ def main():
                 else:
                     c = []
             else:
-                meta[pid], c = meta_of(body, updated)
+                meta[pid], c = meta_of(body, updated), summary_chunks(page, body)
         posts.append({
             "t": html.unescape(e["title"]["$t"]).strip(),
             "u": link,
@@ -194,7 +209,7 @@ def main():
         })
     print("%d posts listed, %d pages read, %d unreadable" % (len(entries), fetched, failed))
     posts.sort(key=lambda p: p["d"], reverse=True)
-    save(INDEX, {"posts": posts, "docs": catalog()}, ("posts", "docs"))
+    save(INDEX, {"format": INDEX_FORMAT, "posts": posts, "docs": catalog()}, ("format", "posts", "docs"))
     save(META, {"posts": meta}, ("posts",))
     return 0
 
