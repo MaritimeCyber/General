@@ -1,0 +1,1858 @@
+<!-- ════════════════════════════════════════════════════════════
+     ComplianceBot.html — ShipJobs, the ShipPaul Intelligence bot
+     Maritime Cyber Compliance AI — Knowledge-Base Q&A Bot
+     Injected via ComplianceBot_Injection.html
+════════════════════════════════════════════════════════════ -->
+
+<div id="cb-bot">
+
+  <!-- Header -->
+  <div id="cb-hdr">
+    <span id="cb-hdr-icon">🤖</span>
+    <div id="cb-hdr-text">
+      <div id="cb-hdr-title">ShipJobs</div>
+      <div id="cb-hdr-sub">ShipPaul Intelligence · Maritime Cyber Compliance AI</div>
+    </div>
+    <button id="cb-ai-toggle" title="AI Settings">🔑 Connect AI</button>
+    <span id="cb-status-dot"></span>
+  </div>
+
+  <!-- API Key Panel (hidden by default) -->
+  <div id="cb-ai-panel">
+    <div id="cb-provider-tabs">
+      <button id="cb-tab-claude" class="cb-tab cb-tab-active" onclick="cbSwitchTab('claude')">🟣 Claude</button>
+      <button id="cb-tab-gpt" class="cb-tab" onclick="cbSwitchTab('gpt')">🟢 ChatGPT</button>
+    </div>
+    <div id="cb-claude-section">
+      <div id="cb-ai-panel-label">🟣 Claude API Key (OpenRouter) <span id="cb-claude-conn-text"></span></div>
+      <div id="cb-ai-input-row">
+        <input id="cb-claude-input" type="password" placeholder="sk-or-v1-…" autocomplete="off" spellcheck="false" />
+        <button id="cb-claude-save">Save</button>
+        <button id="cb-claude-clear">Clear</button>
+      </div>
+      <div id="cb-ai-note">OpenRouter 키로 Claude 모델 사용 · <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">무료 계정 만들기 →</a></div>
+    </div>
+    <div id="cb-gpt-section" style="display:none;">
+      <div id="cb-ai-panel-label">🟢 OpenAI API Key <span id="cb-ai-conn-text"></span></div>
+      <div id="cb-ai-input-row">
+        <input id="cb-api-input" type="password" placeholder="sk-proj-…" autocomplete="off" spellcheck="false" />
+        <button id="cb-api-save">Save</button>
+        <button id="cb-api-clear">Clear</button>
+      </div>
+      <div id="cb-ai-note">Key stored in session only · <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Get key →</a></div>
+    </div>
+  </div>
+
+  <!-- Chat area -->
+  <div id="cb-chat"></div>
+
+  <!-- Quick chips -->
+  <div id="cb-chips-row">
+    <button class="cb-chip" data-q="list recent posts">📚 Recent Posts</button>
+    <button class="cb-chip" data-q="IACS UR E26">UR E26</button>
+    <button class="cb-chip" data-q="IACS UR E27">UR E27</button>
+    <button class="cb-chip" data-q="IACS Rec-194 existing ship">IACS Rec</button>
+    <button class="cb-chip" data-q="BIMCO v5">BIMCO</button>
+    <button class="cb-chip" data-q="IEC 62443">IEC 62443</button>
+    <button class="cb-chip" data-q="NIS2 directive">NIS2</button>
+    <button class="cb-chip" data-q="EU Cyber Resilience Act CRA">CRA</button>
+    <button class="cb-chip" data-q="GDPR maritime">GDPR</button>
+    <button class="cb-chip" data-q="USCG MTSA">USCG</button>
+    <button class="cb-chip" data-q="DNV cyber">DNV</button>
+    <button class="cb-chip" data-q="Korean Register KR">KR</button>
+    <button class="cb-chip" data-q="Lloyd's Register LR">LR</button>
+    <button class="cb-chip" data-q="Bureau Veritas BV NR 659">BV</button>
+    <button class="cb-chip" data-q="ClassNK cyber T1348">NK</button>
+    <button class="cb-chip" data-q="CCS China Classification">CCS</button>
+    <button class="cb-chip" data-q="RINA Rules cyber">RINA</button>
+  </div>
+
+  <!-- Input row -->
+  <div id="cb-input-row">
+    <input id="cb-input" type="text" placeholder="Ask about maritime cyber compliance…" autocomplete="off" />
+    <button id="cb-send" aria-label="Send">&#8594;</button>
+  </div>
+
+</div>
+
+<script>
+(function () {
+
+  /* ── 1. Inject styles ─────────────────────────────────────── */
+  var fontLink = document.createElement('link');
+  fontLink.rel = 'stylesheet';
+  fontLink.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
+  document.head.appendChild(fontLink);
+
+  var s = document.createElement('style');
+  s.textContent = [
+    '#cb-bot{background:#212121;border-radius:12px;font-family:"Inter","Segoe UI",system-ui,sans-serif;overflow:hidden;}',
+    '#cb-bot *{box-sizing:border-box;margin:0;padding:0;}',
+    '#cb-hdr{align-items:center;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;gap:10px;padding:16px 20px 13px;}',
+    '#cb-hdr-icon{font-size:20px;flex-shrink:0;line-height:1;}',
+    '#cb-hdr-text{flex:1;}',
+    '#cb-hdr-title{color:#ececec;font-size:12.5px;font-weight:700;letter-spacing:0.01em;}',
+    '#cb-hdr-sub{color:#8e8ea0;font-size:9.5px;font-weight:500;margin-top:3px;}',
+    '#cb-status-dot{background:#10a37f;border-radius:50%;box-shadow:0 0 5px rgba(16,163,127,0.6);flex-shrink:0;height:8px;width:8px;}',
+    '#cb-ai-toggle{background:rgba(16,163,127,0.1);border:1px solid rgba(16,163,127,0.25);border-radius:6px;color:#6b6b7b;cursor:pointer;font-family:inherit;font-size:9px;font-weight:700;letter-spacing:0.04em;padding:5px 10px;transition:all .2s;white-space:nowrap;}',
+    '#cb-ai-toggle:hover{background:rgba(16,163,127,0.2);border-color:#10a37f;color:#19c37d;}',
+    '#cb-ai-toggle.ai-active{background:rgba(16,163,127,0.2);border-color:#10a37f;color:#19c37d;}',
+    '#cb-ai-panel{border-bottom:1px solid rgba(255,255,255,0.06);display:none;padding:13px 18px;}',
+    '#cb-provider-tabs{display:flex;gap:6px;margin-bottom:12px;}',
+    '.cb-tab{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#8e8ea0;cursor:pointer;font-family:inherit;font-size:10px;font-weight:700;padding:5px 12px;transition:all .15s;}',
+    '.cb-tab-active{background:rgba(16,163,127,0.15);border-color:rgba(16,163,127,0.4);color:#19c37d;}',
+    '.cb-tab:hover{background:rgba(16,163,127,0.1);border-color:rgba(16,163,127,0.3);color:#19c37d;}',
+    '#cb-ai-panel-label{color:#8e8ea0;font-size:9px;font-weight:700;letter-spacing:0.07em;margin-bottom:9px;text-transform:uppercase;}',
+    '#cb-ai-conn-text,#cb-claude-conn-text{font-weight:400;letter-spacing:0;text-transform:none;}',
+    '#cb-ai-input-row{display:flex;gap:6px;margin-bottom:7px;}',
+    '#cb-api-input,#cb-claude-input{background:#1a1a1a;border:1px solid rgba(255,255,255,0.1);border-radius:7px;color:#ececec;flex:1;font-family:monospace;font-size:11px;outline:none;padding:7px 10px;}',
+    '#cb-api-input:focus,#cb-claude-input:focus{border-color:rgba(16,163,127,0.5);}',
+    '#cb-api-save,#cb-api-clear,#cb-claude-save,#cb-claude-clear{border:none;border-radius:7px;cursor:pointer;font-family:inherit;font-size:10px;font-weight:700;padding:7px 13px;transition:background .15s;white-space:nowrap;}',
+    '#cb-api-save,#cb-claude-save{background:#10a37f;color:#fff;}',
+    '#cb-api-save:hover,#cb-claude-save:hover{background:#0d8c6c;}',
+    '#cb-api-clear,#cb-claude-clear{background:rgba(220,80,80,0.15);border:1px solid rgba(220,80,80,0.3);color:#e07070;display:none;}',
+    '#cb-api-clear:hover,#cb-claude-clear:hover{background:rgba(220,80,80,0.25);}',
+    '#cb-ai-note{color:#4a4a5a;font-size:9px;line-height:1.5;}',
+    '#cb-ai-note a{color:#5a5a6a;text-decoration:none;}',
+    '#cb-ai-note a:hover{color:#10a37f;}',
+    '#cb-chat{display:flex;flex-direction:column;gap:12px;height:360px;overflow-y:auto;padding:20px 20px 12px;scrollbar-color:rgba(255,255,255,0.1) transparent;scrollbar-width:thin;}',
+    '#cb-chat::-webkit-scrollbar{width:4px;}',
+    '#cb-chat::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.12);border-radius:2px;}',
+    '.cb-msg{border-radius:10px;font-size:12px;line-height:1.75;max-width:96%;padding:10px 14px;}',
+    '.cb-bot{align-self:flex-start;background:transparent;border-left:2px solid #10a37f;color:#ececec;padding-left:14px;}',
+    '.cb-user{align-self:flex-end;background:#2f2f2f;color:#ececec;}',
+    '.cb-clause{background:#1e1e1e;border-left:2px solid #10a37f;border-radius:6px;margin:8px 0 0;padding:9px 13px;}',
+    '.cb-clause-doc{color:#6fcfb0;display:block;font-size:9px;font-weight:700;letter-spacing:0.05em;margin-bottom:2px;text-transform:uppercase;}',
+    '.cb-clause-ref{color:#10a37f;display:block;font-size:10px;font-weight:700;letter-spacing:0.04em;margin-bottom:4px;}',
+    '.cb-clause-text{color:#c5c5c5;font-size:11px;line-height:1.65;}',
+    '.cb-doc-link{color:inherit;text-decoration:none;border-bottom:1px dotted rgba(111,207,176,0.4);transition:border-color .15s,opacity .15s;}',
+    '.cb-doc-link:hover{border-bottom-color:#6fcfb0;opacity:0.8;}',
+    '.cb-sources{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}',
+    '.cb-src{background:rgba(16,163,127,0.12);border:1px solid rgba(16,163,127,0.4);border-radius:6px;color:#19c37d;font-size:9.5px;font-weight:600;padding:4px 11px;text-decoration:none;transition:background .15s;}',
+    '.cb-src:hover{background:rgba(16,163,127,0.25);}',
+    '.cb-related{border-top:1px solid rgba(255,255,255,0.07);margin-top:10px;padding-top:8px;}',
+    '.cb-related-title{color:#5a5a6e;font-size:9px;font-weight:700;letter-spacing:0.08em;margin-bottom:6px;text-transform:uppercase;}',
+    '.cb-related-link{color:#8e8ea0;display:block;font-size:10px;margin-bottom:4px;text-decoration:none;transition:color .15s;}',
+    '.cb-related-link:hover{color:#19c37d;}',
+    '.cb-gpt-badge{background:rgba(16,163,127,0.15);border-radius:4px;color:#19c37d;font-size:8px;font-weight:700;letter-spacing:0.08em;padding:2px 7px;text-transform:uppercase;vertical-align:middle;}',
+    '.cb-gpt-text{color:#c5c5c5;font-size:11px;line-height:1.75;}',
+    '.cb-gpt-ref{color:#6fcfb0;font-size:10px;font-weight:700;}',
+    '.cb-gpt-url{color:#19c37d;font-size:10px;text-decoration:none;word-break:break-all;}',
+    '.cb-gpt-url:hover{text-decoration:underline;}',
+    '.cb-thinking{animation:cb-blink 1.2s ease-in-out infinite;color:#5a5a6e;font-size:11px;}',
+    '@keyframes cb-blink{0%,100%{opacity:0.4;}50%{opacity:1.0;}}',
+    '#cb-chips-row{border-bottom:1px solid rgba(255,255,255,0.06);display:flex;gap:6px;overflow-x:auto;padding:10px 16px;scrollbar-width:none;}',
+    '#cb-chips-row::-webkit-scrollbar{display:none;}',
+    '.cb-chip{background:#2f2f2f;border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#c5c5c5;cursor:pointer;font-family:inherit;font-size:9px;font-weight:600;letter-spacing:0.2px;padding:5px 11px;white-space:nowrap;transition:background .15s,border-color .15s,color .15s;}',
+    '.cb-chip:hover{background:#3a3a3a;border-color:rgba(16,163,127,0.5);color:#19c37d;}',
+    '#cb-input-row{display:flex;gap:8px;padding:12px 16px 14px;}',
+    '#cb-input{background:#2f2f2f;border:1px solid rgba(255,255,255,0.1);border-radius:10px;color:#ececec;flex:1;font-family:inherit;font-size:12px;outline:none;padding:10px 14px;}',
+    '#cb-input::placeholder{color:#6b6b6b;}',
+    '#cb-input:focus{border-color:rgba(16,163,127,0.6);}',
+    '#cb-send{align-items:center;background:#10a37f;border:none;border-radius:10px;color:#fff;cursor:pointer;display:flex;font-size:16px;font-weight:700;justify-content:center;min-width:44px;padding:0 15px;transition:background .15s;}',
+    '#cb-send:hover{background:#0d8c6c;}',
+  ].join('');
+  document.head.appendChild(s);
+
+  /* ── 2. Blog Posts — every published post (6-hour cache) ───
+     Source: Blogger's JSON summary feed, read page by page. Blogger returns far fewer
+     entries than max-results (one atom request gave 38 of 248 posts), so each page
+     advances by the number of entries actually returned until a page comes back empty.
+     The list is cached for 6 hours; an older copy is shown at once and refreshed behind it,
+     so new posts appear within hours, not a week. (2026-11-07)
+     Gives real titles, publish dates, and labels — used both for
+     "related posts" footers and for direct "list my posts" queries. */
+  var POSTS = { items: [], loaded: false };
+  var PF_CACHE_KEY = 'cb_posts_cache_v3';
+  var PF_TTL = 6 * 60 * 60 * 1000; /* 6 hours */
+  var PF_FEED = 'https://www.shippauljobs.com/feeds/posts/summary?alt=json&max-results=150&start-index=';
+  try { localStorage.removeItem('cb_posts_cache_v2'); } catch (e) {}
+
+  function pfStripHtml(raw) {
+    return (raw || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function parseAtomEntries(xmlText) {
+    var items = [];
+    try {
+      var doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+      if (doc.getElementsByTagName('parsererror').length) return items;
+      var entries = doc.getElementsByTagName('entry');
+      for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i];
+        var titleEl = entry.getElementsByTagName('title')[0];
+        var publishedEl = entry.getElementsByTagName('published')[0];
+        var summaryEl = entry.getElementsByTagName('summary')[0];
+        var contentEl = entry.getElementsByTagName('content')[0];
+        var links = entry.getElementsByTagName('link');
+        var url = '';
+        for (var j = 0; j < links.length; j++) {
+          var rel = links[j].getAttribute('rel');
+          var type = links[j].getAttribute('type') || '';
+          if (rel === 'alternate' && type.indexOf('html') !== -1) { url = links[j].getAttribute('href'); break; }
+        }
+        if (!url) continue; /* skip non-post entries (comment feeds etc.) */
+        var cats = entry.getElementsByTagName('category');
+        var labels = [];
+        for (var k = 0; k < cats.length; k++) {
+          var term = cats[k].getAttribute('term');
+          if (term) labels.push(term);
+        }
+        var snippetSrc = summaryEl ? summaryEl.textContent : (contentEl ? contentEl.textContent : '');
+        items.push({
+          title: titleEl ? titleEl.textContent.trim() : '',
+          url: url,
+          published: publishedEl ? publishedEl.textContent.trim() : '',
+          labels: labels,
+          summary: pfStripHtml(snippetSrc).slice(0, 200)
+        });
+      }
+    } catch (e) {}
+    return items;
+  }
+
+  function pfSaveCache(items) {
+    try { localStorage.setItem(PF_CACHE_KEY, JSON.stringify({ ts: Date.now(), items: items })); } catch (e) {}
+  }
+
+  function pfFinish(items) {
+    POSTS.items = items;
+    POSTS.loaded = true;
+    pfSaveCache(items);
+  }
+
+  function pfMapJson(e) {
+    var url = '';
+    (e.link || []).forEach(function (l) { if (l.rel === 'alternate') url = l.href; });
+    if (!url) return null;
+    var raw = (e.summary && e.summary.$t) || '';
+    raw = raw.replace(/<!\-\-[\s\S]*?(?:\-\->|$)/g, ' ').replace(/<[^>]*$/, ' '); /* drop HTML comments and any tag cut off by the summary limit */
+    return {
+      title: ((e.title && e.title.$t) || '').trim(),
+      url: url,
+      published: (e.published && e.published.$t) || '',
+      labels: (e.category || []).map(function (c) { return c.term; }),
+      summary: pfStripHtml(raw).slice(0, 200)
+    };
+  }
+
+  var pfBusy = false;
+  function pfFetchFresh() {
+    if (pfBusy) return;
+    pfBusy = true;
+    var all = [], start = 1;
+    function done() { pfBusy = false; if (all.length) pfFinish(all); }
+    function page() {
+      fetch(PF_FEED + start, { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (d) {
+          var es = (d.feed && d.feed.entry) || [];
+          es.forEach(function (e) { var it = pfMapJson(e); if (it) all.push(it); });
+          if (es.length && start < 3000) { start += es.length; page(); } else done();
+        })
+        .catch(done);
+    }
+    page();
+  }
+
+  function loadPosts() {
+    try {
+      var raw = localStorage.getItem(PF_CACHE_KEY);
+      if (raw) {
+        var c = JSON.parse(raw);
+        if (c && c.ts && Array.isArray(c.items) && (Date.now() - c.ts) < PF_TTL && c.items.length) {
+          POSTS.items = c.items;
+          POSTS.loaded = true;
+          return; /* cache hit — skip fetch */
+        }
+        if (c && Array.isArray(c.items) && c.items.length) {
+          POSTS.items = c.items; /* older copy: show it now, refresh below */
+          POSTS.loaded = true;
+        }
+      }
+    } catch (e) {}
+    pfFetchFresh(); /* cache miss or expired — fetch & update */
+  }
+
+  function postDateLabel(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+
+  /* Score a single post against a list of keyword phrases (title/labels/summary weighted higher than URL) */
+  function scorePostByKeywords(post, kwList) {
+    var hay = (post.title + ' ' + post.labels.join(' ') + ' ' + post.summary).toLowerCase();
+    var slug = post.url.toLowerCase();
+    var score = 0;
+    kwList.forEach(function (kw) {
+      var kwL = kw.toLowerCase();
+      if (!kwL) return;
+      if (hay.indexOf(kwL) !== -1) score += kwL.length * 2;
+      var kwH = kwL.replace(/\s+/g, '-');
+      if (slug.indexOf(kwH) !== -1) score += 3;
+      kwL.split(/\s+/).forEach(function (word) {
+        if (word.length > 3 && (hay.indexOf(word) !== -1 || slug.indexOf(word) !== -1)) score += 1;
+      });
+    });
+    return score;
+  }
+
+  /* Search posts by KB entry keywords — used for "Related Posts" footers under a KB answer */
+  function findRelatedPosts(entry) {
+    if (!POSTS.items.length) return [];
+    var kwList = entry.keywords.slice(0, 6);
+    var scored = POSTS.items.map(function (post) {
+      var alreadyLinked = entry.sources.some(function (src) { return src.url === post.url; });
+      return { post: post, score: alreadyLinked ? 0 : scorePostByKeywords(post, kwList) };
+    }).filter(function (item) { return item.score > 1; });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.slice(0, 3).map(function (item) { return item.post; });
+  }
+
+  /* Search posts directly by free-text query (used when no KB match) */
+  function findRelatedByQuery(query) {
+    if (!POSTS.items.length) return [];
+    var words = query.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 2; });
+    if (!words.length) return [];
+    var scored = POSTS.items.map(function (post) {
+      return { post: post, score: scorePostByKeywords(post, words) };
+    }).filter(function (item) { return item.score > 0; });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.slice(0, 4).map(function (item) { return item.post; });
+  }
+
+  /* ── 2b. Direct "list my posts" intent ──────────────────────
+     Lets users ask things like "list your posts about Starlink" or
+     "이 블로그 UR E26 관련 글 리스트 보여줘" and get real post titles,
+     dates, and links back — independent of the KB/AI answer path. */
+  var LIST_TRIGGERS = [
+    'list', 'show me', 'show all', 'what posts', 'which posts', 'all posts', 'all articles',
+    '목록', '리스트', '글 보여', '글 목록', '포스트 목록', '몇 개', '어떤 글', '글 있어', '글 있나'
+  ];
+
+  function isListIntent(q) {
+    var ql = q.toLowerCase();
+    return LIST_TRIGGERS.some(function (t) { return ql.indexOf(t) !== -1; });
+  }
+
+  function extractListTopic(q) {
+    var ql = ' ' + q.toLowerCase() + ' ';
+    var stop = [
+      'list', 'show me', 'show all', 'what posts', 'which posts', 'all posts', 'all articles',
+      'posts', 'articles', 'about', 'on', 'blog', 'your', 'the', 'me', 'of',
+      '목록', '리스트', '글', '보여줘', '보여', '포스트', '있어', '있나', '관련', '이', '블로그', '몇', '개'
+    ];
+    stop.forEach(function (w) { ql = ql.split(' ' + w + ' ').join(' '); });
+    return ql.replace(/[?!.]/g, '').trim();
+  }
+
+  function buildPostListAnswer(q) {
+    if (!POSTS.loaded) {
+      return '<span style="color:#8e8ea0;font-size:11px;">Post index is still loading — please try again in a moment, or ' +
+             '<a class="cb-doc-link" href="' + PF_ROOT + '" target="_blank" rel="noopener">browse all posts directly</a>.</span>';
+    }
+    var topic = extractListTopic(q);
+    var results;
+    if (topic) {
+      var words = topic.split(/\s+/).filter(function (w) { return w.length > 1; });
+      results = POSTS.items.map(function (post) {
+        return { post: post, score: scorePostByKeywords(post, words) };
+      }).filter(function (item) { return item.score > 0; })
+        .sort(function (a, b) { return b.score - a.score; })
+        .slice(0, 8)
+        .map(function (item) { return item.post; });
+    } else {
+      /* No topic given — return the most recent posts */
+      results = POSTS.items.slice().sort(function (a, b) {
+        return new Date(b.published) - new Date(a.published);
+      }).slice(0, 8);
+    }
+
+    if (!results.length) {
+      return '<span style="color:#ececec;font-size:12px;">No posts found' + (topic ? ' matching "' + topic + '"' : '') +
+             ' among the ' + POSTS.items.length + ' indexed posts on ShipPaulJobs. Try a broader keyword, ' +
+             'or ask the AI directly for a written answer instead.</span>';
+    }
+
+    var html = '<strong style="color:#ececec;font-size:11.5px;font-weight:700;">' +
+      '📚 ' + results.length + (topic ? ' post(s) matching "' + topic + '"' : ' most recent posts') +
+      '</strong>';
+    html += '<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">';
+    results.forEach(function (post) {
+      var dateLbl = postDateLabel(post.published);
+      html += '<a href="' + post.url + '" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;display:block;border-left:2px solid #10a37f;padding-left:10px;">' +
+        '<span style="color:#ececec;font-size:11.5px;font-weight:600;line-height:1.5;">' + post.title + '</span>' +
+        (dateLbl ? '<span style="color:#6b6b7b;font-size:9.5px;display:block;margin-top:2px;">' + dateLbl + '</span>' : '') +
+        '</a>';
+    });
+    html += '</div>';
+    return html;
+  }
+
+  /* ── 3. Knowledge Base ───────────────────────────────────── */
+  var KB = [
+    {
+      id: 'iacs_e26',
+      keywords: ['e26','ur e26','iacs e26','cyber resilience of ship','newbuilding','2024','july 2024','five function','security zone'],
+      title: 'IACS UR E26 — Cyber Resilience of Ships',
+      summary: 'Mandatory cyber requirements for all newbuildings contracted on/after 1 July 2024.',
+      clauses: [
+        { doc: 'IACS UR E26 Rev.1 (Jul 2024)',  docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'Sec.1 — Scope & Application',
+          text: 'Applies to all newbuildings (contract date ≥ 1 Jul 2024) across all IACS member class societies. Covers all onboard OT/IT systems essential for safe operation.' },
+        { doc: 'IACS UR E26 Rev.1',              docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'Sec.4 — Security Functions (Identify · Protect · Detect · Respond · Recover)',
+          text: 'Five core functions: Identify (asset inventory & risk assessment) → Protect (access control, patch management) → Detect (anomaly/intrusion monitoring) → Respond (incident response plan) → Recover (backup, restoration).' },
+        { doc: 'IACS UR E26 Rev.1',              docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'Sec.3 — Security Zones & Conduits',
+          text: 'Shipboard systems must be segregated into Security Zones by criticality. Data flow between zones controlled via Conduits (firewalls, DMZ). Zone diagram required at delivery.' },
+        { doc: 'IACS UR E26 Rev.1',              docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'Sec.5 — Ship Delivery Requirements',
+          text: 'At delivery: Design documentation, Cyber Risk Assessment, Zone/Conduit diagram, and functional test results must be submitted to the class society surveyor.' },
+        { doc: 'IACS UR E26 Rev.1 + UR E27',    docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'Sec.2 — Equipment TA/SoC Requirement',
+          text: 'All Computer Based Systems (CBS) installed on E26 ships must hold a valid Type Approval (TA) or Statement of Compliance (SoC) issued per IACS UR E27.' }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' },
+        { label: '🌐 Intl. Association Docs', url: 'https://www.shippauljobs.com/p/international-association-compliance.html' }
+      ]
+    },
+    {
+      id: 'iacs_e27',
+      keywords: ['e27','ur e27','iacs e27','equipment cyber','type approval','ta soc','statement of compliance','oem','computer based system','cbs'],
+      title: 'IACS UR E27 — Cyber Resilience of Equipment',
+      summary: 'Cyber requirements for OEM equipment manufacturers supplying Computer Based Systems (CBS) to E26 ships.',
+      clauses: [
+        { doc: 'IACS UR E27 Rev.1 (Jul 2024)',  docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'Sec.1 — Scope',
+          text: 'Applies to all CBS installed on ships subject to UR E26. Equipment manufacturers (OEMs) must demonstrate security capability through TA or SoC issued by a class society.' },
+        { doc: 'IACS UR E27 Rev.1',              docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'Sec.3 — Security-by-Design Requirements',
+          text: 'OEMs must implement: secure default configurations, minimal attack surface, authenticated interfaces, encrypted communications, and software update/patch mechanisms.' },
+        { doc: 'IACS UR E27 Rev.1',              docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'Sec.2 — Documentation Package',
+          text: 'Required: Security Capability Statement, Hardware/Software Bill of Materials (HBOM/SBOM), Vulnerability Disclosure Policy, and Security Test Report.' },
+        { doc: 'IACS UR E27 Rev.1',              docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'Sec.4 — Type Approval (TA) Process',
+          text: 'Class societies review documentation + security testing → issue TA certificate valid 5 years. Significant changes to the product require re-approval.' },
+        { doc: 'IACS UR E26 Rev.1 + UR E27',    docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'Sec.2 — E26 ↔ E27 Relationship',
+          text: 'UR E27 = equipment level. UR E26 = ship level. Shipbuilder must verify all E26-scoped equipment holds valid TA/SoC before ship delivery to class society.' }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' },
+        { label: '🌐 Intl. Association Docs', url: 'https://www.shippauljobs.com/p/international-association-compliance.html' }
+      ]
+    },
+    {
+      id: 'bimco',
+      keywords: ['bimco','bimco v5','bimco guidelines','bimco cybersecurity','shipping company','ism','sms','cyber risk register','cirp'],
+      title: 'BIMCO Cybersecurity Guidelines v5 (Nov 2024)',
+      summary: 'Practical cyber risk management framework for shipping companies and fleet operators — ISM-integrated.',
+      clauses: [
+        { doc: 'BIMCO Cyber Guidelines v5 (Nov 2024)', docUrl: 'https://www.bimco.org/topics/cybersecurity',
+          ref: 'Chap.1 — Governance & Management',
+          text: 'Senior management appoints a cyber risk owner. Cyber policy integrates with ISM Code SMS. Annual cyber risk review mandated.' },
+        { doc: 'BIMCO Cyber Guidelines v5',            docUrl: 'https://www.bimco.org/topics/cybersecurity',
+          ref: 'Chap.2 — Risk Assessment',
+          text: 'Identify all OT/IT assets, assess threats/vulnerabilities, prioritize by operational impact. Document in Ship Cyber Risk Register. Review after every significant incident.' },
+        { doc: 'BIMCO Cyber Guidelines v5',            docUrl: 'https://www.bimco.org/topics/cybersecurity',
+          ref: 'Chap.3 — Network Segmentation & Controls',
+          text: 'Segregate bridge/engine OT networks from crew/passenger IT. Enforce removable media policy. Disable unused ports and services. Limit remote vendor access.' },
+        { doc: 'BIMCO Cyber Guidelines v5',            docUrl: 'https://www.bimco.org/topics/cybersecurity',
+          ref: 'Chap.4 — Shore–Ship Interface',
+          text: 'Secure remote access via VPN + MFA. Validate all software updates before installation. Contractual cybersecurity requirements for all third-party vendors.' },
+        { doc: 'BIMCO Cyber Guidelines v5',            docUrl: 'https://www.bimco.org/topics/cybersecurity',
+          ref: 'Chap.5 — Incident Response (CIRP)',
+          text: 'Develop and regularly drill Cyber Incident Response Plan (CIRP). Define reporting chain including Flag State and Port State Control notification requirements.' }
+      ],
+      sources: [
+        { label: '🌐 Intl. Association Docs', url: 'https://www.shippauljobs.com/p/international-association-compliance.html' }
+      ]
+    },
+    {
+      id: 'iec62443',
+      keywords: ['iec 62443','iec62443','security level','sl1','sl2','sl3','sl4','zones conduits','ot security','ics','scada','61162','nmea'],
+      title: 'IEC 62443 — Industrial OT/ICS Security',
+      summary: 'International standard series for industrial cybersecurity — foundation for IACS UR E26/E27 zone/conduit architecture.',
+      clauses: [
+        { doc: 'IEC 62443-3-3:2013 Ed.1',  docUrl: 'https://www.iec.ch/',
+          ref: 'Cl.4 — Security Levels (SL 1–4)',
+          text: 'SL1: Unintentional violation. SL2: Intentional, simple means. SL3: Sophisticated means. SL4: State-sponsored APT. Maritime typically targets SL2–SL3 for critical OT.' },
+        { doc: 'IEC 62443-3-3:2013',        docUrl: 'https://www.iec.ch/',
+          ref: 'Cl.5 (SR 5.1) — Zones & Conduits',
+          text: 'Systems divided into Security Zones with defined SL-Target. Conduits control data between zones — directly maps to IACS UR E26 Zone/Conduit architecture.' },
+        { doc: 'IEC 62443-3-3:2013',        docUrl: 'https://www.iec.ch/',
+          ref: 'Cl.5 — 7 Foundational Requirements (FR 1–7)',
+          text: 'IAC (Identity Auth), UC (Use Control), SI (System Integrity), DC (Data Confidentiality), RDF (Restricted Data Flow), TRE (Timely Response), RA (Resource Availability).' },
+        { doc: 'IEC 62443-4-2:2019',        docUrl: 'https://www.iec.ch/',
+          ref: 'Cl.4 — Component Security Requirements',
+          text: 'Equipment-level security aligned with IACS UR E27. OEMs document security capabilities per Component Security Assurance Level (SAL).' },
+        { doc: 'IEC 61162-460:2018',        docUrl: 'https://www.iec.ch/',
+          ref: 'Sec.5 — Navigation Network Security (NMEA)',
+          text: 'Defines network security for NMEA 2000 and bridge navigation serial systems — specifically applicable to onboard navigation OT network security.' }
+      ],
+      sources: [
+        { label: '🌐 Intl. Association Docs', url: 'https://www.shippauljobs.com/p/international-association-compliance.html' }
+      ]
+    },
+    {
+      id: 'nis2',
+      keywords: ['nis2','nis 2','eu directive','essential entity','critical infrastructure','incident reporting','europe','eu','gdpr','data protection'],
+      title: 'NIS2 Directive (EU) 2022/2555',
+      summary: 'EU mandatory cybersecurity for maritime transport, ports, and vessel traffic services operating in EU member states.',
+      clauses: [
+        { doc: 'NIS2 Directive (EU) 2022/2555', docUrl: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32022L2555',
+          ref: 'Art.2 — Scope (Maritime Sector)',
+          text: 'Covers: passenger/freight shipping companies, port management bodies, VTS operators, and ship management companies operating within EU jurisdiction.' },
+        { doc: 'NIS2 Directive (EU) 2022/2555', docUrl: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32022L2555',
+          ref: 'Art.3–4 — Essential / Important Entities',
+          text: 'Large operators (>250 employees or >€50M revenue) = "Essential" (strict supervision). Smaller operators = "Important Entities" (lighter regime but still mandatory).' },
+        { doc: 'NIS2 Directive (EU) 2022/2555', docUrl: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32022L2555',
+          ref: 'Art.21 — Security Measures',
+          text: 'Risk analysis, incident handling, business continuity, supply chain security, vulnerability disclosure, MFA/encryption, and annual cybersecurity awareness training.' },
+        { doc: 'NIS2 Directive (EU) 2022/2555', docUrl: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32022L2555',
+          ref: 'Art.23 — Incident Reporting Obligations',
+          text: 'Significant incidents: Early warning to national CSIRT within 24h → Notification within 72h → Final report within 1 month. Threshold: impact on service availability or data confidentiality.' },
+        { doc: 'NIS2 Directive (EU) 2022/2555', docUrl: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32022L2555',
+          ref: 'Art.32–33 + Art.34 — Liability & Fines',
+          text: 'Management bears personal liability for compliance failures. Non-compliance fines: up to €10M or 2% of global annual turnover (whichever higher).' }
+      ],
+      sources: [
+        { label: '🌐 Intl. Association Docs', url: 'https://www.shippauljobs.com/p/international-association-compliance.html' }
+      ]
+    },
+    {
+      id: 'nist',
+      keywords: ['nist','nist sp','nist framework','csf','sp 800','800-82','cybersecurity framework','identify protect detect respond recover'],
+      title: 'NIST Cybersecurity Framework & SP 800-82',
+      summary: 'US government OT/ICS security standard — NIST CSF 5 functions directly map to IACS UR E26 architecture.',
+      clauses: [
+        { doc: 'NIST CSF v2.0 (Feb 2024)',        docUrl: 'https://www.nist.gov/cyberframework',
+          ref: 'Core — Govern · Identify · Protect · Detect · Respond · Recover',
+          text: 'Six functions (v2.0 adds Govern). IACS UR E26 mirrors Identify→Recover — maritime operators can use NIST CSF as implementation guidance for E26 compliance.' },
+        { doc: 'NIST SP 800-82 Rev.3 (Sep 2023)', docUrl: 'https://csrc.nist.gov/pubs/sp/800/82/r3/final',
+          ref: 'Sec.5 — OT/ICS Security Architecture',
+          text: 'Covers: network architecture, remote access, patch management, physical security for control systems. Directly applicable to shipboard OT networks and SCADA systems.' },
+        { doc: 'NIST SP 800-53 Rev.5',            docUrl: 'https://csrc.nist.gov/pubs/sp/800/53/r5/final',
+          ref: 'CA/RA/SC/SI Control Families — Control Catalog',
+          text: 'Comprehensive security and privacy controls used as baseline for maritime OT authorization by US federal operators. Mapped to NIST CSF and ISO 27001.' },
+        { doc: 'NIST SP 800-37 Rev.2',            docUrl: 'https://csrc.nist.gov/pubs/sp/800/37/r2/final',
+          ref: 'Ch.3 — Risk Management Framework (RMF) 6-Step',
+          text: 'Categorize → Select → Implement → Assess → Authorize → Monitor. Applicable to maritime critical infrastructure system authorization processes.' },
+        { doc: 'NIST CSF 2.0 + IACS UR E26',     docUrl: 'https://www.nist.gov/cyberframework',
+          ref: 'Alignment Mapping',
+          text: 'NIST CSF is the recognized US implementation framework. Organizations can use NIST as the practical roadmap to satisfy IACS UR E26 functional requirements.' }
+      ],
+      sources: [
+        { label: '🌐 Intl. Association Docs', url: 'https://www.shippauljobs.com/p/international-association-compliance.html' }
+      ]
+    },
+    {
+      id: 'uscg',
+      keywords: ['uscg','us coast guard','mtsa','maritime transportation security','us port','united states','nvic','vsp','fsp','nrc'],
+      title: 'USCG — Maritime Cyber Risk Management',
+      summary: 'U.S. Coast Guard enforces maritime cybersecurity via MTSA and NVIC 01-20 for vessels and port facilities calling at US ports.',
+      clauses: [
+        { doc: '33 CFR Parts 101–106 (MTSA)',  docUrl: 'https://www.dco.uscg.mil/',
+          ref: 'Part 104 — Vessel Security Plans (VSP)',
+          text: 'Maritime Transportation Security Act requires Vessel Security Plans (VSP) and Facility Security Plans (FSP). Cyber risk management must be integrated into VSP/FSP.' },
+        { doc: 'USCG NVIC 01-20 (Jan 2020)',   docUrl: 'https://www.dco.uscg.mil/',
+          ref: 'Encl.1 — Cyber Guidelines',
+          text: 'USCG voluntary guidelines: identify critical cyber systems (navigation, propulsion, cargo, comms), assess vulnerabilities, document mitigations — inspectable during PSC visits.' },
+        { doc: '33 CFR 101.305',               docUrl: 'https://www.dco.uscg.mil/',
+          ref: 'Subpart C — Incident Reporting (NRC/COTP)',
+          text: 'Cyber incidents affecting vessel safety or security must be reported to the National Response Center (NRC) and cognizant USCG Captain of the Port (COTP).' },
+        { doc: '33 CFR Part 105 (MTSA)',        docUrl: 'https://www.dco.uscg.mil/',
+          ref: 'Subpart B — Port Facility Security',
+          text: 'MTSA port facilities must assess cyber risks to terminal systems (cranes, TOS, access control). Annual USCG compliance audits may include cyber documentation review.' },
+        { doc: 'USCG Cyber Strategy 2021–2026', docUrl: 'https://www.dco.uscg.mil/',
+          ref: 'Goal 1–3 — Defend · Enable · Grow',
+          text: 'USCG Cyber Strategy prioritizes: defending USCG systems, enabling maritime cyber defense, and growing the cyber workforce. Mandatory training for USCG personnel on maritime OT.' }
+      ],
+      sources: [
+        { label: '🛡️ National & Port Security Docs', url: 'https://www.shippauljobs.com/p/national-and-port-security-compliance.html' }
+      ]
+    },
+    {
+      id: 'singapore',
+      keywords: ['singapore','csa','ccop','cyber security agency singapore','mpa','sg port','asia'],
+      title: 'Singapore CSA — Maritime OT Cybersecurity',
+      summary: "Singapore CSA's Cybersecurity Code of Practice (CCoP) is mandatory for Critical Information Infrastructure including port operators.",
+      clauses: [
+        { doc: 'Singapore CSA CCoP 2022',      docUrl: 'https://www.csa.gov.sg/',
+          ref: 'Part A · Req.1 — Asset Management',
+          text: 'Mandatory for CII owners incl. port operators. Requirements: asset identification, risk assessment, security architecture, incident reporting, and annual audit.' },
+        { doc: 'Singapore CSA CCoP 2022',      docUrl: 'https://www.csa.gov.sg/',
+          ref: 'Part B · Req.4 — OT/ICS Security',
+          text: 'Port OT systems (cranes, terminal management, VTS) must implement: network segmentation, continuous monitoring, patching schedules, and tested backup/recovery plans.' },
+        { doc: 'Cybersecurity Act 2018 (SG)',   docUrl: 'https://sso.agc.gov.sg/',
+          ref: 'Sec.14 — Incident Reporting (2h / 14d)',
+          text: 'CII owners must report significant incidents to CSA within 2 hours of detection. Final incident report required within 14 days. Failure: criminal penalties under Cybersecurity Act.' },
+        { doc: 'Singapore CSA CCoP 2022',      docUrl: 'https://www.csa.gov.sg/',
+          ref: 'Part A · Req.6 — Supply Chain Security',
+          text: 'Third-party vendor risk must be formally assessed. Contracts must include cybersecurity requirements and right-to-audit clauses. Software updates require pre-installation verification.' },
+        { doc: 'Computer Misuse Act (Cap.50A)', docUrl: 'https://sso.agc.gov.sg/',
+          ref: 'Sec.3–9 — Unauthorized Access & Cybercrimes',
+          text: 'Singapore CMA covers unauthorized access and cybercrimes — crews and operators face criminal liability for cyber security violations involving port or ship systems.' }
+      ],
+      sources: [
+        { label: '🛡️ National & Port Security Docs', url: 'https://www.shippauljobs.com/p/national-and-port-security-compliance.html' }
+      ]
+    },
+    {
+      id: 'kisa',
+      keywords: ['kisa','korea','korean','south korea','smart ship','autonomous vessel','seafarer training','korean maritime'],
+      title: 'South Korea KISA — Smart Ship Cybersecurity',
+      summary: "KISA publishes cybersecurity guidelines for smart ships and autonomous vessels under Korea's Maritime Digital Transformation initiative.",
+      clauses: [
+        { doc: 'KISA 스마트선박 가이드 (2023)',  docUrl: 'https://www.kisa.or.kr/',
+          ref: 'Chap.1 — Smart Ship Cyber Scope',
+          text: 'Covers: integrated bridge systems, remote monitoring, smart maintenance, and autonomous navigation for Korean-flagged vessels. Aligned with IACS UR E26 framework.' },
+        { doc: 'KISA 스마트선박 가이드 (2023)',  docUrl: 'https://www.kisa.or.kr/',
+          ref: 'Chap.3 — Autonomous Vessel Security (L3–L5)',
+          text: 'For Level 3–5 autonomous vessels: remote operation security, communication link protection (satellite/5G), and AI/ML system integrity validation requirements.' },
+        { doc: 'KISA 해사 사이버보안 가이드',   docUrl: 'https://www.kisa.or.kr/',
+          ref: 'Chap.2 — ISM/SMS Integration',
+          text: 'Cyber risk management in ISM/SMS. Minimum 8 hours/year crew cyber awareness training. Annual cyber incident drill required per KISA operational guidelines.' },
+        { doc: 'IMO MSC-FAL.1/Circ.3 + KR',   docUrl: 'https://www.imo.org/en/OurWork/Security/Pages/Cyber-security.aspx',
+          ref: 'Seafarer Training Requirements',
+          text: 'Korean Maritime Administration requires seafarer cyber training aligned with IMO MSC-FAL.1/Circ.3. Training records maintained in SMS and auditable by PSC.' },
+        { doc: 'KR 사이버복원력 승인 가이드',   docUrl: 'https://www.krs.co.kr/',
+          ref: 'IACS UR E26/E27 Implementation',
+          text: 'KR issues IACS UR E26/E27 certifications with Korean-language guidance specifically for Korean shipyards (HHI, SHI, HD Korea). TA process ~8-12 weeks.' }
+      ],
+      sources: [
+        { label: '🛡️ National & Port Security Docs', url: 'https://www.shippauljobs.com/p/national-and-port-security-compliance.html' },
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'dnv',
+      keywords: ['dnv','det norske veritas','dnv-ru-ship','dnvgl','dnv cyber','cmc','cyber secure','dnv notation'],
+      title: 'DNV — Cyber Security Rules',
+      summary: 'DNV cyber rules in DNV-RU-SHIP Pt.6 Ch.5 Sec.21. CYBER SECURE notation = presumed IACS UR E26 compliant.',
+      clauses: [
+        { doc: 'DNV-RU-SHIP Pt.6 Ch.5 Sec.21', docUrl: 'https://www.dnv.com/maritime/cybersecurity/',
+          ref: '§1 — Cyber Security Requirements',
+          text: 'Main rule: threat & risk assessment, system identification, security controls per zone, and crew competence requirements for DNV-classed cyber-equipped ships.' },
+        { doc: 'DNV-RU-SHIP Pt.6 Ch.5 Sec.21', docUrl: 'https://www.dnv.com/maritime/cybersecurity/',
+          ref: '§2 — Class Notations (CYBER / CYBER SECURE)',
+          text: 'CYBER: Basic requirements. CYBER SECURE: Enhanced for critical systems — both exceed IACS UR E26 baseline. Ships with CYBER SECURE are presumed E26 compliant (Apr 2024).' },
+        { doc: 'DNV-CP-0363 Rev.3',             docUrl: 'https://www.dnv.com/maritime/cybersecurity/',
+          ref: 'Sec.3 — CMC (Cyber Module Certificate)',
+          text: "DNV Cyber Module Certificate (CMC) = DNV's equivalent to IACS UR E27 TA. Required for equipment supplied to DNV-classed E26 ships. Covers OEM security capabilities." },
+        { doc: 'DNV-RU-SHIP Pt.6 Ch.5 Sec.21', docUrl: 'https://www.dnv.com/maritime/cybersecurity/',
+          ref: '§4 — Newbuilding Survey Process',
+          text: 'DNV survey: design review (zone diagram, asset inventory) → functional testing (vulnerability scan or pen test) → documentation review → certificate issuance at delivery.' },
+        { doc: 'DNV Guidance Note (Apr 2024)',   docUrl: 'https://www.dnv.com/maritime/cybersecurity/',
+          ref: 'IACS UR E26/E27 Compliance Mapping',
+          text: 'DNV guidance clarifies: existing DNV cyber notations satisfy E26/E27. Shipbuilders and yards can use DNV TA/CMC certificates to meet class delivery requirements.' }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'kr',
+      keywords: ['kr','korean register','korean class','kr cyber','krs','한국선급'],
+      title: 'Korean Register (KR) — Cyber Resilience',
+      summary: 'KR publishes IACS UR E26/E27 compliance guides in Korean and English for Korean shipyards and domestic OEM suppliers.',
+      clauses: [
+        { doc: 'KR 사이버복원력 승인 가이드 (2024)', docUrl: 'https://www.krs.co.kr/',
+          ref: 'Chap.2 — Security Zoning Design',
+          text: 'KR guide covers: security zoning design, required controls per zone level, documentation requirements, and survey procedures. Korean-language version for shipyard engineers.' },
+        { doc: 'KR Rules Pt.7 Ch.4',             docUrl: 'https://www.krs.co.kr/',
+          ref: 'Sec.3 — Ship Automation Security',
+          text: 'Specialized guidance for Korean yards (HHI, HD Korea, SHI): integrated bridge systems, cargo management systems, and LNG handling OT network security.' },
+        { doc: 'KR UR E27 TA Guide (2024)',       docUrl: 'https://www.krs.co.kr/',
+          ref: 'Sec.4 — Type Approval Process (8–12 wks)',
+          text: 'KR Type Approval for UR E27: documentation review (8–12 weeks) + security testing (vulnerability assessment) + certificate issuance. Certificate valid 5 years.' },
+        { doc: 'KR Rules Pt.7 Ch.4',             docUrl: 'https://www.krs.co.kr/',
+          ref: 'Sec.5 — Annual Cyber Audit',
+          text: 'E26-certified ships require annual KR cyber audit: change management review, incident log review, crew training verification, and system configuration check.' },
+        { doc: 'KR 선박 자동화 사이버복원력 가이드', docUrl: 'https://www.krs.co.kr/',
+          ref: '한국어 가이드 — 조선소 엔지니어용',
+          text: "선박 자동화 시스템의 사이버복원력 승인 및 검사 가이드 — KR's official Korean guide for shipyard engineers covering all E26/E27 compliance steps." }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'abs',
+      keywords: ['abs','american bureau','abs cyber','cybersafety','abs guide','vol','volume'],
+      title: 'ABS — CyberSafety Guide Series',
+      summary: 'ABS CyberSafety Guide (7 volumes) covers vessel, equipment, and facility cyber security with US-flagged vessel focus.',
+      clauses: [
+        { doc: 'ABS CyberSafety Guide v2.0 (Jun 2025)', docUrl: 'https://eagle.org/',
+          ref: 'Vol.1 — Ship Systems & Newbuildings',
+          text: 'Latest version integrating IACS UR E26/E27. Covers: system identification, risk assessment, security zone design, and ABS survey requirements for newbuildings.' },
+        { doc: 'ABS CyberSafety Guide Vol.7 (2024)',    docUrl: 'https://eagle.org/',
+          ref: 'Vol.7 — Equipment Manufacturers (E27 Aligned)',
+          text: 'Aligns with IACS UR E27 for OEM Type Approval. Covers SBOM requirements, vulnerability management lifecycle, and secure-by-design documentation package.' },
+        { doc: 'ABS MVR Pt.4 Ch.9',                    docUrl: 'https://eagle.org/',
+          ref: 'Sec.13–14 — Propulsion & Machinery Systems',
+          text: 'ABS Marine Vessel Rules: cyber requirements in propulsion/machinery systems — relevant for OT integration in engine room automation and cargo handling systems.' },
+        { doc: 'ABS Rules Pt.1 Ch.3 Annex.4',          docUrl: 'https://eagle.org/',
+          ref: 'CYB / CYBER+ Class Notations',
+          text: 'CYB: Basic cyber notation. CYBER+: Enhanced notation meeting E26. Onboard Cyber Security Audit (CSA) optional service — thorough independent assessment.' },
+        { doc: 'ABS CyberSafety Guide Vol.2–4',         docUrl: 'https://eagle.org/',
+          ref: 'Vol.2–4 — Offshore, ISM & Remote Access',
+          text: 'ABS guides: network segmentation for offshore platforms, cyber risk in ISM integration, and remote access security for unmanned/remote-controlled vessels.' }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'imo',
+      keywords: ['imo','msc-fal','resolution','maritime safety committee','flag state','isps','ism','msc.428','psc','port state control'],
+      title: 'IMO — Maritime Cyber Risk Framework',
+      summary: 'IMO MSC-FAL.1/Circ.3 requires cyber risk management integrated into ISM Code SMS by 1 January 2021 — the global regulatory baseline.',
+      clauses: [
+        { doc: 'IMO MSC-FAL.1/Circ.3 Rev.3 (2022)', docUrl: 'https://www.imo.org/en/OurWork/Security/Pages/Cyber-security.aspx',
+          ref: 'Para.1–5 — Introduction & Guidance',
+          text: 'High-level guidance: identify cyber risks, implement protections, incorporate into Safety Management System (SMS). Not prescriptive — allows company-level implementation.' },
+        { doc: 'ISM Code (Res. MSC.380(94))',         docUrl: 'https://www.imo.org/en/OurWork/HumanElement/Pages/ISMCode.aspx',
+          ref: 'Para.1.2.3 — SMS Integration (from 1 Jan 2021)',
+          text: 'Shipping companies must address cyber risk in their SMS. Auditable by Port State Control officers. Deficiencies in cyber SMS documentation can result in detention orders.' },
+        { doc: 'IMO Res. MSC.428(98) (2017)',         docUrl: 'https://www.imo.org/en/OurWork/Security/Pages/Cyber-security.aspx',
+          ref: 'Resolution — Cyber Risk Endorsement',
+          text: 'IMO Assembly formally endorses MSC-FAL.1/Circ.3 — official recognition of cyber risk management as part of the maritime safety regulatory framework.' },
+        { doc: 'ISM Code · Para.10',                  docUrl: 'https://www.imo.org/en/OurWork/HumanElement/Pages/ISMCode.aspx',
+          ref: 'PSC Inspection & Detention Authority',
+          text: 'PSC inspectors may verify cyber risk management documentation. Under ISM §1.2.3, any deficiency threatening safe operation can result in detention.' },
+        { doc: 'IMO MSC-FAL.1/Circ.3 + IACS UR E26', docUrl: 'https://www.imo.org/en/OurWork/Security/Pages/Cyber-security.aspx',
+          ref: 'Combined Regulatory Stack',
+          text: 'IMO = the policy framework. IACS UR E26/E27 = technical implementation for newbuildings. Together they form the complete regulatory stack for global ship cyber compliance.' }
+      ],
+      sources: [
+        { label: '🌐 Intl. Association Docs', url: 'https://www.shippauljobs.com/p/international-association-compliance.html' },
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'iacs_rec',
+      keywords: ['iacs rec','iacs recommendation','rec-166','rec-171','rec-190','rec-194','existing ship','asset inventory','existing fleet','retrofit','rec 190','rec 194'],
+      title: 'IACS Recommendations — Cyber (Rec-166/171/190/194)',
+      summary: 'IACS Recommendations complement UR E26/E27 — covering existing ships, asset inventory, and SMS cyber integration. Rec-190 and Rec-194 (2025) extend cyber requirements to the existing fleet.',
+      clauses: [
+        { doc: 'IACS Rec-166 Corr.2 (Apr 2022)', docUrl: 'https://www.iacs.org.uk/publications/recommendations/',
+          ref: 'Rec-166 — Cyber Resilience Framework',
+          text: 'Foundational IACS recommendation establishing cyber resilience principles aligned with IMO MSC-FAL.1/Circ.3. Precursor to UR E26; provides high-level framework for existing ships.' },
+        { doc: 'IACS Rec-171 (2022)',              docUrl: 'https://www.iacs.org.uk/publications/recommendations/',
+          ref: 'Rec-171 — Cyber Risk in Safety Management Systems',
+          text: 'Guidance for incorporating cyber risk management into ISM Code SMS. Covers cyber risk register, crew training, and incident reporting procedures for fleet operators.' },
+        { doc: 'IACS Rec-190 (Jun 2025)',          docUrl: 'https://www.iacs.org.uk/publications/recommendations/',
+          ref: 'Rec-190 — Vessel Asset Inventory for Computer-Based Systems',
+          text: 'New 2025 recommendation: standardised format and scope for CBS asset inventories on ships subject to UR E26. Defines minimum data fields — system name, vendor, version, zone allocation, patch status.' },
+        { doc: 'IACS Rec-194 (Dec 2025)',          docUrl: 'https://www.iacs.org.uk/publications/recommendations/',
+          ref: 'Rec-194 — Cybersecurity Controls for Existing Ships',
+          text: 'Extends cybersecurity controls to the existing fleet (pre-Jul 2024 contract date). Defines baseline controls: risk assessment, crew training, incident response, and minimum technical controls for retrofit.' },
+        { doc: 'IACS Rec-166 + UR E26',           docUrl: 'https://www.iacs.org.uk/publications/recommendations/',
+          ref: 'Recommendation vs. Unified Requirement',
+          text: 'UR E26/E27 are mandatory for all IACS members (newbuildings). Recommendations are advisory but widely adopted — class societies increasingly apply Rec-194 controls during existing ship surveys.' }
+      ],
+      sources: [
+        { label: '🌐 Intl. Association Docs', url: 'https://www.shippauljobs.com/p/international-association-compliance.html' }
+      ]
+    },
+    {
+      id: 'eu_cra',
+      keywords: ['cra','cyber resilience act','eu cra','eu regulation','digital product','ce marking','oem eu','product security','sbom eu','regulation 2024'],
+      title: 'EU Cyber Resilience Act (CRA) 2024',
+      summary: 'EU Regulation 2024/2847 mandates cybersecurity for products with digital elements sold in the EU — directly affects maritime OEM manufacturers supplying navigation, SCADA, and control systems.',
+      clauses: [
+        { doc: 'EU Reg. 2024/2847 (CRA)',         docUrl: 'https://eur-lex.europa.eu/',
+          ref: 'Art.2 — Scope (Products with Digital Elements)',
+          text: 'Covers all hardware/software products connected to networks placed on the EU market — includes marine electronics, navigation systems, and SCADA components sold by OEMs into the EU.' },
+        { doc: 'EU CRA 2024',                     docUrl: 'https://eur-lex.europa.eu/',
+          ref: 'Art.13 — Essential Cybersecurity Requirements',
+          text: 'OEMs must: ship with secure default configurations, implement SBOM, provide vulnerability disclosure policy, and support security updates for minimum 5 years after market placement.' },
+        { doc: 'EU CRA 2024',                     docUrl: 'https://eur-lex.europa.eu/',
+          ref: 'Art.14 — Vulnerability Handling & ENISA Reporting',
+          text: 'Manufacturers must report actively exploited vulnerabilities to ENISA within 24 hours (early warning) and 72 hours (notification). Security patches must be distributed free of charge.' },
+        { doc: 'CRA Standards Mapping (2024)',    docUrl: 'https://eur-lex.europa.eu/',
+          ref: 'CRA ↔ IEC 62443 / IACS UR E27 Alignment',
+          text: 'CRA requirements map to IEC 62443-4-2 (component security) and IACS UR E27. OEMs holding a valid IACS UR E27 TA certificate have significant overlap with CRA essential requirements.' },
+        { doc: 'EU CRA 2024',                     docUrl: 'https://eur-lex.europa.eu/',
+          ref: 'Art.52–56 — CE Marking & Enforcement (Dec 2027)',
+          text: 'CE marking required for products in scope. Critical products (Class I/II) require third-party conformity assessment. Full enforcement from December 2027. Non-compliance: up to €15M or 2.5% global turnover.' }
+      ],
+      sources: [
+        { label: '🌐 Intl. Association Docs', url: 'https://www.shippauljobs.com/p/international-association-compliance.html' }
+      ]
+    },
+    {
+      id: 'gdpr',
+      keywords: ['gdpr','general data protection','eu data','data breach','personal data','passenger data','crew data','dpo','data protection officer','regulation 2016'],
+      title: 'GDPR (EU) 2016/679 — Maritime Data Protection',
+      summary: 'EU General Data Protection Regulation applies to shipping companies processing EU personal data — passenger manifests, crew records, and port operations data.',
+      clauses: [
+        { doc: 'GDPR Reg. (EU) 2016/679',  docUrl: 'https://gdpr-info.eu/',
+          ref: 'Art.2–3 — Scope (Maritime Application)',
+          text: 'Applies to any organisation (incl. shipping companies, port operators) processing EU persons\' data — passenger check-in data, crew records, agent communications, and shore-side HR systems.' },
+        { doc: 'GDPR Reg. (EU) 2016/679',  docUrl: 'https://gdpr-info.eu/',
+          ref: 'Art.33 — Breach Notification (72h)',
+          text: 'Personal data breaches must be reported to the supervisory authority within 72 hours. Vessel cyber incidents affecting passenger or crew data records trigger GDPR notification alongside NIS2 requirements.' },
+        { doc: 'GDPR Reg. (EU) 2016/679',  docUrl: 'https://gdpr-info.eu/',
+          ref: 'Art.37 — Data Protection Officer (DPO)',
+          text: 'Large-scale systematic processing of personal data requires a DPO. Cruise lines and ferry operators processing passenger data at scale must appoint a DPO and conduct DPIAs for new digital systems.' },
+        { doc: 'GDPR Reg. (EU) 2016/679',  docUrl: 'https://gdpr-info.eu/',
+          ref: 'Art.32 — Security of Processing',
+          text: 'Appropriate technical and organisational measures required: encryption, pseudonymization, access controls, and regular security testing. Cyber incident response plans must address data protection obligations.' },
+        { doc: 'GDPR + NIS2 + CRA',        docUrl: 'https://gdpr-info.eu/',
+          ref: 'EU Regulatory Overlap — Triple Notification Risk',
+          text: 'GDPR (data protection) + NIS2 (network security) + CRA (product security) form the EU cyber-legal stack for maritime. A single cyber incident may trigger all three notification regimes simultaneously.' }
+      ],
+      sources: [
+        { label: '🌐 Intl. Association Docs', url: 'https://www.shippauljobs.com/p/international-association-compliance.html' }
+      ]
+    },
+    {
+      id: 'bv',
+      keywords: ['bv','bureau veritas','bv cyber','nr 659','bureau veritas rules','cybersafe','bv notation'],
+      title: 'Bureau Veritas (BV) — Cyber Security Rules NR 659',
+      summary: 'BV NR 659 (Jul 2024) defines cyber security requirements for BV-classed ships and offshore units, fully aligned with IACS UR E26/E27.',
+      clauses: [
+        { doc: 'BV NR 659 (Jul 2024)',      docUrl: 'https://www.bureauveritas.com/marine-offshore/cybersecurity',
+          ref: 'Sec.1 — Scope & IACS UR E26/E27 Alignment',
+          text: 'NR 659 implements IACS UR E26/E27 for BV-classed ships. Applies to all newbuildings contracted from 1 Jul 2024. BV CyberSAFE notation serves as presumed UR E26 compliance evidence.' },
+        { doc: 'BV NR 659 (Jul 2024)',      docUrl: 'https://www.bureauveritas.com/marine-offshore/cybersecurity',
+          ref: 'Sec.3 — Security Zone Architecture',
+          text: 'BV requires zone/conduit design documentation submitted at plan approval. Critical systems (navigation, propulsion, cargo) placed in protected zones. Firewall rules and DMZ architecture reviewed by BV surveyor.' },
+        { doc: 'BV NR 659 (Jul 2024)',      docUrl: 'https://www.bureauveritas.com/marine-offshore/cybersecurity',
+          ref: 'Sec.4 — Equipment Approval (UR E27 TA)',
+          text: 'All E26-scoped CBS must carry BV Type Approval or equivalent IACS UR E27 TA. BV Software Approval covers software quality and cybersecurity evidence required for CBS certification.' },
+        { doc: 'BV NR 659 (Jul 2024)',      docUrl: 'https://www.bureauveritas.com/marine-offshore/cybersecurity',
+          ref: 'Sec.5 — Newbuilding Survey Process',
+          text: 'BV survey process: plan approval (zone diagram, asset list) → factory acceptance test → sea trials (functional cyber test) → certificate issuance at delivery.' },
+        { doc: 'BV NR 659 + IACS UR E26',  docUrl: 'https://www.bureauveritas.com/marine-offshore/cybersecurity',
+          ref: 'Class Notation — CyberSAFE',
+          text: 'CyberSAFE notation awarded when NR 659 requirements are met. BV TA/SoC certificates are mutually recognized by all IACS member class societies. Valid for 5 years with annual verification.' }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'lr',
+      keywords: ['lr','lloyds register','lloyds','lloyd\'s register','lr rules','ru-001','lloyds cyber','shipright'],
+      title: "Lloyd's Register (LR) — Rules for Classification (Jul 2025)",
+      summary: "LR RU-001 (Jul 2025) integrates mandatory cyber security requirements into the full ship classification rules, implementing IACS UR E26/E27.",
+      clauses: [
+        { doc: 'LR RU-001 Rules (Jul 2025)', docUrl: 'https://www.lr.org/en/marine-shipping/class-rules-procedures-standards/',
+          ref: 'Pt.1 — Cyber Security as Mandatory Class Requirement',
+          text: 'LR Jul 2025 rules fully integrate IACS UR E26/E27. All newbuildings contracted from Jul 2024 must comply. LR ShipRight cyber procedures define design review and survey milestones.' },
+        { doc: 'LR RU-001 Rules (Jul 2025)', docUrl: 'https://www.lr.org/en/marine-shipping/class-rules-procedures-standards/',
+          ref: 'Pt.5 — OT Systems & Cyber Resilience',
+          text: 'Covers: integrated automation systems, navigation, cargo systems. Zone/conduit documentation required at plan approval. Functional cyber test at sea trials is mandatory for all UR E26-scoped ships.' },
+        { doc: 'LR ShipRight Procedure (2024)', docUrl: 'https://www.lr.org/en/marine-shipping/class-rules-procedures-standards/',
+          ref: 'ShipRight SDA — Cyber Security Assessment',
+          text: 'LR ShipRight Ship Design Assessment covers cyber: design verification → type approval review → survey during construction. Cyber assessment can be combined with safety system surveys at the same stage.' },
+        { doc: 'LR RU-001 Rules (Jul 2025)', docUrl: 'https://www.lr.org/en/marine-shipping/class-rules-procedures-standards/',
+          ref: 'Equipment TA — IACS UR E27 Alignment',
+          text: 'LR issues Type Approval for CBS per IACS UR E27. LR TA certificates are mutually recognized across all IACS member societies. Certificate valid 5 years with annual condition monitoring.' },
+        { doc: 'LR RU-001 (Jul 2025)',       docUrl: 'https://www.lr.org/en/marine-shipping/class-rules-procedures-standards/',
+          ref: 'Continuous Class — Annual Cyber Audit',
+          text: 'LR-classed E26 ships: annual cyber survey includes change management log review, software version verification, and crew cyber training record audit against LR-approved SMS documentation.' }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'nk',
+      keywords: ['nk','classnk','nippon kaiji','japanese class','nk cyber','t1348','japan','japanese','classNK'],
+      title: 'ClassNK — Cyber Security (T1348 Technical Guidance)',
+      summary: 'ClassNK publishes Technical Information T1348 and implements IACS UR E26/E27 for Japanese-flagged and Japanese-built vessels.',
+      clauses: [
+        { doc: 'ClassNK T1348 (Technical Info)', docUrl: 'https://www.classnk.or.jp/hp/en/hp_activities_digitalization.html',
+          ref: 'T1348 — IACS UR E26/E27 Implementation Guidance',
+          text: 'Technical information for NK surveyors and shipyards: explains UR E26 five-function framework, zone/conduit design requirements, and E27 type approval process specific to NK survey procedures.' },
+        { doc: 'IACS UR E22 Rev.3 (Jun 2023)', docUrl: 'https://www.iacs.org.uk/publications/unified-requirements/ur-e/',
+          ref: 'UR E22 — Electrical & Electronic Installations',
+          text: 'NK includes UR E22 (electrical/electronic safety) alongside cyber requirements. UR E22 defines environmental testing for electronic equipment — relevant to OT equipment in bridge and engine room zones.' },
+        { doc: 'ClassNK Rules (2024)',          docUrl: 'https://www.classnk.or.jp/hp/en/hp_activities_class.html',
+          ref: 'NK CYBER Notation & Type Approval',
+          text: 'NK awards CYBER notation for vessels meeting IACS UR E26. NK TA certificates for UR E27 are issued after documentation review and security testing. NK TA is recognized by all IACS member class societies.' },
+        { doc: 'ClassNK T1348',                docUrl: 'https://www.classnk.or.jp/hp/en/hp_activities_digitalization.html',
+          ref: 'Japanese Shipyard Guidance (JMU, Imabari, Oshima)',
+          text: 'NK T1348 provides step-by-step documentation milestones from contract stage to delivery survey — specifically structured for Japanese shipbuilding workflow and NK plan approval process.' },
+        { doc: 'ClassNK Rules (2024)',          docUrl: 'https://www.classnk.or.jp/hp/en/hp_activities_class.html',
+          ref: 'Existing Ship Cyber Survey (IACS Rec-194)',
+          text: 'For existing ships, NK applies IACS Rec-194 baseline controls during periodic surveys. NK issues a Cyber Security Statement for vessels demonstrating compliance with Rec-194 minimum requirements.' }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'ccs',
+      keywords: ['ccs','china classification','chinese class','ccs cyber','ccs guidelines','chinese shipbuilding','cssc','cosco shipyard'],
+      title: 'CCS — Guidelines for Ship Cyber Security (2024)',
+      summary: "China Classification Society's 2024 cyber guidelines implement IACS UR E26/E27 for Chinese-built and Chinese-flagged vessels.",
+      clauses: [
+        { doc: 'CCS Ship Cyber Security Guidelines (2024)', docUrl: 'https://www.ccs.org.cn/',
+          ref: 'Chap.1 — Scope & Chinese Fleet Application',
+          text: 'Covers all CCS-classed ships. Aligned with IACS UR E26/E27. Particularly relevant for vessels built at Chinese yards (CSSC, COSCO, New Times) contracted from July 2024.' },
+        { doc: 'CCS Cyber Guidelines (2024)',              docUrl: 'https://www.ccs.org.cn/',
+          ref: 'Chap.2 — Security Zone Design',
+          text: 'CCS requires zone/conduit architecture documentation in the shipbuilding approval package. Defines primary zones (bridge, engine, cargo) and secondary zones with firewall configuration requirements.' },
+        { doc: 'CCS Cyber Guidelines (2024)',              docUrl: 'https://www.ccs.org.cn/',
+          ref: 'Chap.3 — Type Approval Process (UR E27)',
+          text: 'CCS issues TA for CBS per IACS UR E27. Typical CCS process duration: 10–14 weeks. CCS TA certificates are mutually recognized across all IACS member class societies.' },
+        { doc: 'CCS Cyber Guidelines (2024)',              docUrl: 'https://www.ccs.org.cn/',
+          ref: 'Chap.4 — Survey & Documentation',
+          text: 'Newbuilding survey stages: design review (plan approval) → factory acceptance test → onboard commissioning survey → delivery documentation. Chinese-language guidance available for domestic shipyards.' },
+        { doc: 'CCS Cyber Guidelines (2024)',              docUrl: 'https://www.ccs.org.cn/',
+          ref: 'Chap.5 — Smart Ship Integration (i-Ship)',
+          text: 'CCS integrates cyber requirements with its Smart Ship (i-Ship) notation. Digital twin, remote monitoring, and autonomous systems carry additional cyber requirements beyond the UR E26 baseline.' }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'rina',
+      keywords: ['rina','rina rules','italian class','rina cyber','registro italiano navale','rina ship'],
+      title: 'RINA — Rules for Ships, Part F Cyber Security (Jan 2026)',
+      summary: "RINA Rules for Ships Part F (Jan 2026) integrates mandatory cyber security requirements for RINA-classed vessels, with EU/NIS2 dual-compliance guidance.",
+      clauses: [
+        { doc: 'RINA Rules Pt.F (Jan 2026)',  docUrl: 'https://www.rina.org/en/marine/class/',
+          ref: 'Part F — Cyber Security Requirements (E26/E27)',
+          text: 'RINA Part F implements IACS UR E26 for all newbuildings contracted from Jul 2024. RINA-classed ships must meet Part F cyber requirements verified through RINA\'s four-stage survey process.' },
+        { doc: 'RINA Rules Pt.F (Jan 2026)',  docUrl: 'https://www.rina.org/en/marine/class/',
+          ref: 'Sec.2 — Zone/Conduit Design (IEC 62443)',
+          text: 'Zone/conduit architecture per IEC 62443 principles. RINA requires zone diagram at plan approval with firewall rule documentation for conduits between high-criticality zones.' },
+        { doc: 'RINA Rules Pt.F (Jan 2026)',  docUrl: 'https://www.rina.org/en/marine/class/',
+          ref: 'Sec.3 — Equipment Type Approval (UR E27)',
+          text: 'RINA issues UR E27 Type Approval certificates recognized across all IACS members. RINA TA process: 8–12 weeks, including security testing for software-intensive systems.' },
+        { doc: 'RINA Rules Pt.F (Jan 2026)',  docUrl: 'https://www.rina.org/en/marine/class/',
+          ref: 'Sec.4 — Four-Stage Survey Milestones',
+          text: 'RINA cyber survey stages: initial plan approval → pre-FAT review → onboard commissioning test → delivery audit. RINA coordinates joint surveys with Italian flag state where applicable.' },
+        { doc: 'RINA Rules Pt.F + NIS2/CRA', docUrl: 'https://www.rina.org/en/marine/class/',
+          ref: 'EU Dual Compliance — IACS UR E26 + NIS2 + CRA',
+          text: 'RINA guides EU-flagged vessel operators on combined compliance: IACS UR E26 (class requirement) + NIS2 (EU essential entity obligations) + CRA (OEM product security). Overlap analysis included in Part F guidance.' }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'cr',
+      keywords: ['cr','croatian register','croatian class','cr cyber','croatia','adriatic'],
+      title: 'Croatian Register (CR) — Cyber Security Guidelines (2025)',
+      summary: "Croatian Register's 2025 guidelines implement IACS UR E26/E27 for CR-classed vessels with EU/Adriatic operational context and NIS2 integration.",
+      clauses: [
+        { doc: 'CR Guidelines for Cyber Security (2025)', docUrl: 'https://www.crs.hr/',
+          ref: 'Chap.1 — Scope & IACS UR E26 Alignment',
+          text: 'CR cyber guidelines cover all CR-classed newbuildings contracted from Jul 2024. Aligns with IACS UR E26 five-function model and NIS2 Directive for EU-operated and Croatian-flagged vessels.' },
+        { doc: 'CR Guidelines (2025)',                    docUrl: 'https://www.crs.hr/',
+          ref: 'Chap.2 — Risk Assessment Methodology',
+          text: 'CR provides structured risk assessment methodology: asset identification, threat analysis, vulnerability assessment, and risk register format required for submission to CR surveyors.' },
+        { doc: 'CR Guidelines (2025)',                    docUrl: 'https://www.crs.hr/',
+          ref: 'Chap.3 — Zone Design & Documentation',
+          text: 'Zone/conduit diagrams required per IEC 62443. CR accepts digital documentation via its online survey portal. Croatian-language appendices provided for Adriatic-flag vessel operators.' },
+        { doc: 'CR Guidelines (2025)',                    docUrl: 'https://www.crs.hr/',
+          ref: 'Chap.4 — Equipment Approval (UR E27)',
+          text: 'CR issues UR E27 Type Approval certificates and accepts TA from all IACS member societies. CR TA process is aligned with the IMO IMSAS audit framework — interoperable with EU flag state requirements.' },
+        { doc: 'CR Guidelines (2025) + NIS2',            docUrl: 'https://www.crs.hr/',
+          ref: 'NIS2 / EU Flag State Integration',
+          text: 'CR specifically guides operators on combined IACS UR E26 + NIS2 compliance. Incident reporting to Croatian CSIRT is integrated into the class deficiency reporting chain under CR guidance.' }
+      ],
+      sources: [
+        { label: '📥 Class Society Docs', url: 'https://www.shippauljobs.com/p/class-society-cyber-guidelines-iacs-ur.html' }
+      ]
+    },
+    {
+      id: 'african_ports',
+      keywords: ['africa','african port','african maritime','crimson report','port security africa','sub-saharan','west africa','east africa','port cyber'],
+      title: 'African Maritime Cyber Risk — Crimson Report',
+      summary: 'Research report assessing cybersecurity vulnerabilities in African maritime critical infrastructure — port operations, VTS, and vessel traffic in coastal African ports.',
+      clauses: [
+        { doc: 'Crimson Maritime Cyber Report',   docUrl: '',
+          ref: 'Exec Summary — African Port Threat Landscape',
+          text: 'African ports face elevated cyber risk due to aging OT infrastructure, limited cyber workforce, and rapid digitalization (port community systems, automated cranes, AIS-dependent VTS centers).' },
+        { doc: 'Crimson Maritime Cyber Report',   docUrl: '',
+          ref: 'Sec.2 — Key Vulnerabilities Identified',
+          text: 'Common findings: legacy SCADA without network segmentation, default credentials on port OT systems, no incident response plans, and limited security monitoring in VTS and terminal operating systems.' },
+        { doc: 'Crimson Maritime Cyber Report',   docUrl: '',
+          ref: 'Sec.3 — Threat Actor Landscape',
+          text: 'Threats include: ransomware targeting port logistics, GPS/AIS spoofing in high-piracy regions, and state-sponsored actors targeting critical port infrastructure for geopolitical leverage.' },
+        { doc: 'Crimson Maritime Cyber Report',   docUrl: '',
+          ref: 'Sec.4 — Recommendations for Port Authorities',
+          text: 'Priority actions: IT/OT network segmentation, replace default credentials, develop Cyber Incident Response Plans (CIRP), establish minimum crew cyber training, and engage regional CERT partnerships.' },
+        { doc: 'Crimson Report + IMO/BIMCO',     docUrl: '',
+          ref: 'Regulatory Baseline for African Ports',
+          text: 'African ports lacking national cyber legislation should adopt IMO MSC-FAL.1/Circ.3 and BIMCO v5 guidelines as minimum baseline. IMO member state obligations apply regardless of domestic legislation.' }
+      ],
+      sources: [
+        { label: '🛡️ National & Port Security Docs', url: 'https://www.shippauljobs.com/p/national-and-port-security-compliance.html' }
+      ]
+    },
+  ];
+
+
+  /* ── 3b. E26 GitHub Content Fetcher ────────────────────── */
+  var E26_RAW_BASE = 'https://raw.githubusercontent.com/MaritimeCyber/General/main/Blog/POST/Compliances/IACS%20E26/';
+
+  var E26_FILE_MAP = [
+    { keys: ['s1', 'section 1', 'general', 'purpose', 'scope', 'application date'],        file: 'E26_S1_General_Paul.html' },
+    { keys: ['s2', 'section 2', 'terms', 'definition'],                                    file: 'E26_S2_Definitions_Paul.html' },
+    { keys: ['s3', 'section 3', 'five function', 'functional security', 'security element'],file: 'E26_S3_Functions_Paul.html' },
+    { keys: ['4.1.1', 'asset inventory', 'vessel asset', 'cbs list'],                      file: 'E26_4_1_1_Inventory_Paul.html' },
+    { keys: ['4.2.1', 'security zone', 'network segment', 'conduit'],                      file: 'E26_4_2_1_Zones_Paul.html' },
+    { keys: ['4.2.2', 'network protection', 'safeguard', 'firewall', 'dmz'],               file: 'E26_4_2_2_Network_Paul.html' },
+    { keys: ['4.2.3', 'antivirus', 'antimalware', 'antispam', 'malware'],                  file: 'E26_4_2_3_Malware_Paul.html' },
+    { keys: ['4.2.4', 'access control', 'authentication', 'privilege'],                    file: 'E26_4_2_4_Access_Paul.html' },
+    { keys: ['4.2.5', 'wireless', 'wifi', 'bluetooth'],                                    file: 'E26_4_2_5_Wireless_Paul.html' },
+    { keys: ['4.2.6', 'remote access', 'vpn', 'untrusted network'],                        file: 'E26_4_2_6_Remote_Paul.html' },
+    { keys: ['4.2.7', 'portable', 'removable', 'usb', 'media device'],                    file: 'E26_4_2_7_Media_Paul.html' },
+    { keys: ['4.3.1', 'network monitor', 'monitoring', 'ids', 'anomaly detect'],           file: 'E26_4_3_1_Monitor_Paul.html' },
+    { keys: ['4.3.2', 'verification', 'diagnostic'],                                       file: 'E26_4_3_2_Verify_Paul.html' },
+    { keys: ['4.4.1', 'incident response', 'cirp', 'respond'],                             file: 'E26_4_4_1_Response_Paul.html' },
+    { keys: ['4.4.2', 'local operation', 'manual operation', 'independent'],               file: 'E26_4_4_2_Local_Paul.html' },
+    { keys: ['4.4.3', 'network isolation', 'isolat'],                                      file: 'E26_4_4_3_Isolate_Paul.html' },
+    { keys: ['4.4.4', 'minimal risk', 'mrc', 'fallback condition'],                        file: 'E26_4_4_4_MRC_Paul.html' },
+    { keys: ['4.5.1', 'recovery plan', 'continuity'],                                      file: 'E26_4_5_1_Continuity_Paul.html' },
+    { keys: ['4.5.2', 'backup', 'restore'],                                                file: 'E26_4_5_2_Backup_Paul.html' },
+    { keys: ['4.5.3', 'shutdown', 'reset', 'rollback', 'restart'],                        file: 'E26_4_5_3_Shutdown_Paul.html' },
+    { keys: ['5.1', 'documentation requirement', 'zcd', 'csdd'],                          file: 'E26_5_1_Documentation_Paul.html' },
+    { keys: ['5.2', 'construction survey', 'test procedure', 'resilience test'],           file: 'E26_5_2_Construction_Paul.html' },
+    { keys: ['5.3', 'annual survey', 'annual', 'programme'],                              file: 'E26_5_3_Annual_Paul.html' },
+    { keys: ['s6', 'section 6', 'class society guideline', 'exclusion of cbs', 'class guideline'], file: 'E26_S6_ClassGuidelines_Paul.html' },
+    { keys: ['appendix i', 'appi', 'document comparison'],                                file: 'E26_AppI_DocComparison_Paul.html' },
+    { keys: ['appendix ii', 'appii', 'checklist', 'implementation reference'],            file: 'E26_AppII_Checklist_Paul.html' },
+  ];
+
+  function isE26Query(q) {
+    var ql = q.toLowerCase();
+    return ql.indexOf('e26') !== -1 || ql.indexOf('iacs ur') !== -1 ||
+           ql.indexOf('cyber resilience of ship') !== -1;
+  }
+
+  function findE26File(q) {
+    var ql = q.toLowerCase();
+    var best = 0, bestFile = null;
+    E26_FILE_MAP.forEach(function (entry) {
+      var score = 0;
+      entry.keys.forEach(function (k) { if (ql.indexOf(k) !== -1) score += k.length; });
+      if (score > best) { best = score; bestFile = entry.file; }
+    });
+    return bestFile;
+  }
+
+  function fetchE26Content(filename, cb) {
+    fetch(E26_RAW_BASE + encodeURIComponent(filename))
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        var tmp = document.createElement('div');
+        tmp.innerHTML = html;
+        tmp.querySelectorAll('script,style').forEach(function (el) { el.remove(); });
+        var text = (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+        cb(text.slice(0, 4500));
+      })
+      .catch(function () { cb(null); });
+  }
+
+  /* ── 4. API Key Management ───────────────────────────────── */
+  var AI_KEY_GPT = localStorage.getItem('cb_oai_key') || '';
+  var AI_KEY_CLAUDE = localStorage.getItem('cb_claude_key') || '';
+  var ACTIVE_AI = AI_KEY_GPT ? 'gpt' : (AI_KEY_CLAUDE ? 'claude' : 'kb-only');
+  var cbKeyMode = null; /* { provider:'claude'|'gpt', origQuery:string } */
+
+  function cbSwitchTab(tab) {
+    document.getElementById('cb-claude-section').style.display = tab === 'claude' ? '' : 'none';
+    document.getElementById('cb-gpt-section').style.display = tab === 'gpt' ? '' : 'none';
+    document.getElementById('cb-tab-claude').className = 'cb-tab' + (tab === 'claude' ? ' cb-tab-active' : '');
+    document.getElementById('cb-tab-gpt').className = 'cb-tab' + (tab === 'gpt' ? ' cb-tab-active' : '');
+    var claudeInput = document.getElementById('cb-claude-input');
+    claudeInput.placeholder = AI_KEY_CLAUDE ? 'sk-or-v1-… (key saved)' : 'sk-or-v1-…';
+    claudeInput.value = '';
+  }
+  window.cbSwitchTab = cbSwitchTab;
+
+  /* ── Conversational key-input helpers ───────────────────────── */
+  function cbProcessKeyInput(provider, key) {
+    var origQuery = cbKeyMode ? cbKeyMode.origQuery : '';
+    cbKeyMode = null;
+    var inputEl = document.getElementById('cb-input');
+    inputEl.placeholder = 'Ask about maritime cyber compliance…';
+
+    var prefix = provider === 'claude' ? 'sk-or-v1-' : 'sk-';
+    var apiUrl = provider === 'claude'
+      ? 'https://openrouter.ai/api/v1/chat/completions'
+      : 'https://api.openai.com/v1/chat/completions';
+    var model  = provider === 'claude' ? 'meta-llama/llama-3.1-8b-instruct:free' : 'gpt-4o-mini';
+    var hdrs   = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
+    if (provider === 'claude') {
+      hdrs['HTTP-Referer'] = 'https://www.shippauljobs.com';
+      hdrs['X-Title'] = 'ShipJobs';
+    }
+    var label = provider === 'claude' ? '🤖 OpenRouter' : '🟢 ChatGPT';
+
+    if (key.indexOf(prefix) !== 0) {
+      addMsg(
+        '⚠ 형식 오류 — <span style="color:#19c37d;">' + prefix + '…</span> 형식의 키를 입력하세요.',
+        'bot'
+      );
+      cbKeyMode = { provider: provider, origQuery: origQuery };
+      inputEl.placeholder = prefix + '… 붙여넣기 후 Enter';
+      return;
+    }
+
+    var testBubble = addMsg('<span class="cb-thinking">● ' + label + ' 키 확인 중…</span>', 'bot');
+    fetch(apiUrl, {
+      method: 'POST', headers: hdrs,
+      body: JSON.stringify({ model: model, max_tokens: 5, messages: [{ role: 'user', content: 'hi' }] })
+    })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+    .then(function (res) {
+      var ok = res.ok && res.data.choices && res.data.choices[0] &&
+               res.data.choices[0].message && res.data.choices[0].message.content;
+      if (ok) {
+        if (provider === 'claude') { AI_KEY_CLAUDE = key; ACTIVE_AI = 'claude'; localStorage.setItem('cb_claude_key', key); }
+        else                       { AI_KEY_GPT   = key; ACTIVE_AI = 'gpt';    localStorage.setItem('cb_oai_key',   key); }
+        refreshAIUI();
+        testBubble.innerHTML =
+          label + ' <strong style="color:#19c37d;">연결 성공!</strong>' +
+          (origQuery ? ' 원래 질문에 답변합니다…' : ' 이제 모든 주제에 질문하세요.');
+        chat.scrollTop = chat.scrollHeight;
+        if (origQuery) setTimeout(function () { handleQuery(origQuery); }, 500);
+      } else {
+        var errMsg = (res.data.error && res.data.error.message) || '유효하지 않은 키';
+        testBubble.innerHTML =
+          '⚠ <span style="color:#e07070;">키 확인 실패: ' + errMsg + '</span><br>' +
+          '<span style="color:#5a5a6e;font-size:10px;">' + prefix + '… 형식의 올바른 키를 다시 입력하세요.</span>';
+        chat.scrollTop = chat.scrollHeight;
+        cbKeyMode = { provider: provider, origQuery: origQuery };
+        inputEl.placeholder = prefix + '… 다시 붙여넣기 후 Enter';
+      }
+    })
+    .catch(function () {
+      /* Network error — save key anyway */
+      if (provider === 'claude') { AI_KEY_CLAUDE = key; ACTIVE_AI = 'claude'; localStorage.setItem('cb_claude_key', key); }
+      else                       { AI_KEY_GPT   = key; ACTIVE_AI = 'gpt';    localStorage.setItem('cb_oai_key',   key); }
+      refreshAIUI();
+      testBubble.innerHTML =
+        label + ' 키 저장 완료 <span style="color:#5a5a6e;font-size:9px;">(네트워크 오류로 검증 생략)</span>.' +
+        (origQuery ? '<br><span style="color:#5a5a6e;font-size:9px;">원래 질문으로 재시도합니다…</span>' : '');
+      chat.scrollTop = chat.scrollHeight;
+      if (origQuery) setTimeout(function () { handleQuery(origQuery); }, 700);
+    });
+  }
+
+  window.cbRequestKey = function (provider, origQuery) {
+    /* Disable all connect buttons in the current prompt bubble */
+    document.querySelectorAll('.cb-connect-btn').forEach(function (b) {
+      b.disabled = true;
+      b.style.opacity = '0.4';
+      b.style.cursor = 'default';
+    });
+    var label  = provider === 'claude' ? 'Claude (OpenRouter)' : 'ChatGPT';
+    var prefix = provider === 'claude' ? 'sk-or-v1-' : 'sk-';
+    var keyUrl = provider === 'claude' ? 'https://openrouter.ai/keys' : 'https://platform.openai.com/api-keys';
+    addMsg(
+      '🔑 <strong style="color:#ececec;">' + label + ' API 키를 입력해주세요.</strong><br>' +
+      '<div style="color:#8e8ea0;font-size:10.5px;margin-top:5px;line-height:1.65;">' +
+        '키 발급: <a href="' + keyUrl + '" target="_blank" rel="noopener" style="color:#19c37d;">' +
+        keyUrl.replace('https://', '') + '</a><br>' +
+        '아래 입력창에 키를 <strong style="color:#ececec;">붙여넣고 Enter</strong>를 누르세요.<br>' +
+        '<span style="color:#4a4a5a;">입력한 키는 채팅창에 표시되지 않으며 브라우저에만 저장됩니다.</span>' +
+      '</div>',
+      'bot'
+    );
+    cbKeyMode = { provider: provider, origQuery: origQuery };
+    var inp = document.getElementById('cb-input');
+    inp.placeholder = prefix + '… 붙여넣기 후 Enter';
+    inp.focus();
+    chat.scrollTop = chat.scrollHeight;
+  };
+
+  window.cbRetryFree = function (origQuery) {
+    document.querySelectorAll('.cb-connect-btn').forEach(function (b) {
+      b.disabled = true; b.style.opacity = '0.4'; b.style.cursor = 'default';
+    });
+    var retryBubble = addMsg('<span class="cb-thinking">● 무료 AI 재시도 중…</span>', 'bot');
+    callFreeAI(origQuery, null, function (text) {
+      retryBubble.innerHTML =
+        '<span class="cb-gpt-badge">AI · Free</span><br><br>' +
+        '<span class="cb-gpt-text">' + renderGPTText(text) + '</span>';
+      appendSourcesAndRelated(retryBubble, origQuery);
+      chat.scrollTop = chat.scrollHeight;
+    }, function () {
+      retryBubble.innerHTML =
+        '<span style="color:#8e8ea0;font-size:11px;">무료 AI가 일시 불안정합니다.<br>' +
+        '<span style="color:#5a5a6e;font-size:10px;">위에서 AI 키를 연결하면 안정적으로 답변받을 수 있습니다.</span></span>';
+      chat.scrollTop = chat.scrollHeight;
+    });
+  };
+
+  function refreshAIUI() {
+    var toggle = document.getElementById('cb-ai-toggle');
+    var claudeSaveBtn = document.getElementById('cb-claude-save');
+    var claudeClearBtn = document.getElementById('cb-claude-clear');
+    var claudeConnText = document.getElementById('cb-claude-conn-text');
+    var gptSaveBtn = document.getElementById('cb-api-save');
+    var gptClearBtn = document.getElementById('cb-api-clear');
+    var gptConnText = document.getElementById('cb-ai-conn-text');
+    if (ACTIVE_AI === 'gpt') {
+      toggle.textContent = '🟢 GPT Active';
+      toggle.classList.add('ai-active');
+    } else if (ACTIVE_AI === 'claude') {
+      toggle.textContent = '🤖 AI Active';
+      toggle.classList.add('ai-active');
+    } else {
+      toggle.textContent = '🔑 Connect AI';
+      toggle.classList.remove('ai-active');
+    }
+    claudeConnText.textContent = AI_KEY_CLAUDE ? ' · Connected' : '';
+    claudeConnText.style.color = '#19c37d';
+    claudeSaveBtn.style.display = '';
+    claudeClearBtn.style.display = AI_KEY_CLAUDE ? '' : 'none';
+    if (AI_KEY_GPT) {
+      gptConnText.textContent = ' · Connected';
+      gptConnText.style.color = '#19c37d';
+      gptSaveBtn.style.display = 'none';
+      gptClearBtn.style.display = '';
+    } else {
+      gptConnText.textContent = '';
+      gptSaveBtn.style.display = '';
+      gptClearBtn.style.display = 'none';
+    }
+  }
+
+  /* ── 5. GPT Call ─────────────────────────────────────────── */
+  function callGPT(query, e26ctx, onDone, onError) {
+    var hits = search(query);
+    var ctx;
+    if (hits.length) {
+      var e = hits[0];
+      ctx = 'Primary reference — ' + e.title + ':\n' +
+        e.clauses.map(function (c) {
+          return '[' + c.doc + ' | ' + c.ref + ']: ' + c.text;
+        }).join('\n');
+    } else {
+      ctx = 'Topics available: IACS UR E26, E27, IACS Rec-190/194, BIMCO v5, IEC 62443, NIS2, EU CRA, GDPR, NIST SP 800-82, USCG MTSA, Singapore CSA, KISA, DNV, KR, LR, BV, NK, CCS, RINA, CR, ABS, IMO MSC-FAL.1/Circ.3, African Port Cyber';
+    }
+    if (e26ctx) {
+      ctx = 'IACS UR E26 Article Detail (ShipPaul blog — primary source):\n' + e26ctx + '\n\n---\nKB Summary:\n' + ctx;
+    }
+    var sys = 'You are ShipJobs, the ShipPaul Intelligence assistant — maritime cybersecurity compliance expert.\n' +
+      'Relevant KB:\n' + ctx + '\n\n' +
+      'For each answer point, cite [Document | Article/Section]. Under 320 words. Professional maritime tone.';
+
+    fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + AI_KEY_GPT
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        temperature: 0.25,
+        max_tokens: 500,
+        messages: [
+          { role: 'system', content: sys },
+          { role: 'user', content: query }
+        ]
+      })
+    })
+    .then(function (r) {
+      if (!r.ok) {
+        return r.json().then(function (j) {
+          throw new Error(j.error ? j.error.message : 'HTTP ' + r.status);
+        });
+      }
+      return r.json();
+    })
+    .then(function (data) {
+      var msg = data.choices && data.choices[0] && data.choices[0].message;
+      onDone(msg ? msg.content.trim() : '');
+    })
+    .catch(function (err) { onError(err.message || 'Request failed'); });
+  }
+
+  function renderGPTText(raw) {
+    var escaped = raw
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    escaped = escaped.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#ececec">$1</strong>');
+    escaped = escaped.replace(/\[([^\]]+)\]/g, '<span class="cb-gpt-ref">[$1]</span>');
+    escaped = escaped.replace(/(https?:\/\/[^\s<>"']+)/g, function (url) {
+      var href = url.replace(/&amp;/g, '&');
+      return '<a class="cb-gpt-url" href="' + href + '" target="_blank" rel="noopener">' + url + '</a>';
+    });
+    escaped = escaped.replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>');
+    return escaped;
+  }
+
+  /* ── 5b. Claude Call (OpenRouter) ───────────────────────── */
+  function callClaude(query, e26ctx, onDone, onError) {
+    var hits = search(query);
+    var ctx;
+    if (hits.length) {
+      var e = hits[0];
+      ctx = 'Primary reference — ' + e.title + ':\n' +
+        e.clauses.map(function (c) {
+          return '[' + c.doc + ' | ' + c.ref + ']: ' + c.text;
+        }).join('\n');
+    } else {
+      ctx = 'Topics available: IACS UR E26, E27, IACS Rec-190/194, BIMCO v5, IEC 62443, NIS2, EU CRA, GDPR, NIST SP 800-82, USCG MTSA, Singapore CSA, KISA, DNV, KR, LR, BV, NK, CCS, RINA, CR, ABS, IMO MSC-FAL.1/Circ.3, African Port Cyber';
+    }
+    if (e26ctx) {
+      ctx = 'IACS UR E26 Article Detail (ShipPaul blog — primary source):\n' + e26ctx + '\n\n---\nKB Summary:\n' + ctx;
+    }
+    var sys = 'You are ShipJobs, the ShipPaul Intelligence assistant — maritime cybersecurity compliance expert.\n' +
+      'Relevant KB:\n' + ctx + '\n\n' +
+      'For each answer point, cite [Document | Article/Section]. Under 320 words. Professional maritime tone.';
+    fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + AI_KEY_CLAUDE,
+        'HTTP-Referer': 'https://www.shippauljobs.com',
+        'X-Title': 'ShipJobs'
+      },
+      body: JSON.stringify({
+        model: 'meta-llama/llama-3.1-8b-instruct:free',
+        temperature: 0.25,
+        max_tokens: 600,
+        messages: [
+          { role: 'system', content: sys },
+          { role: 'user', content: query }
+        ]
+      })
+    })
+    .then(function (r) {
+      if (!r.ok) {
+        return r.json().then(function (j) {
+          throw new Error(j.error ? (j.error.message || JSON.stringify(j.error)) : 'HTTP ' + r.status);
+        });
+      }
+      return r.json();
+    })
+    .then(function (data) {
+      var msg = data.choices && data.choices[0] && data.choices[0].message;
+      onDone(msg ? msg.content.trim() : '');
+    })
+    .catch(function (err) { onError(err.message || 'Request failed'); });
+  }
+
+  /* ── 5c. Free AI (Pollinations — no key required) ───────── */
+  function callFreeAI(query, e26ctx, onDone, onError) {
+    var hits = search(query);
+    var ctx = hits.length
+      ? 'Primary reference — ' + hits[0].title + ':\n' + hits[0].clauses.map(function (c) {
+          return '[' + c.doc + ' | ' + c.ref + ']: ' + c.text;
+        }).join('\n')
+      : 'Topics in KB: IACS UR E26, E27, BIMCO v5, IEC 62443, NIS2, NIST SP 800-82, USCG MTSA, Singapore CSA, KISA, DNV, KR, ABS, IMO MSC-FAL.1/Circ.3';
+    if (e26ctx) {
+      ctx = 'IACS UR E26 Article Detail (ShipPaul blog — primary source):\n' + e26ctx + '\n\n---\nKB Summary:\n' + ctx;
+    }
+    var sys = 'You are ShipJobs, the ShipPaul Intelligence assistant — maritime cybersecurity compliance expert.\n' +
+      'Relevant KB:\n' + ctx + '\n\n' +
+      'For each answer point, cite [Document | Article/Section]. Under 320 words. Professional maritime tone.';
+    fetch('https://text.pollinations.ai/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [
+          { role: 'system', content: sys },
+          { role: 'user', content: query }
+        ],
+        model: 'openai',
+        seed: -1
+      })
+    })
+    .then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    })
+    .then(function (text) { onDone(text.trim()); })
+    .catch(function (err) { onError(err.message || 'Request failed'); });
+  }
+
+  /* ── 6. Search (local KB) ────────────────────────────────── */
+  function search(query) {
+    var q = query.toLowerCase().trim();
+    if (!q) return [];
+    var scored = KB.map(function (entry) {
+      var score = 0;
+      entry.keywords.forEach(function (kw) {
+        if (q.indexOf(kw.toLowerCase()) !== -1) score += kw.length;
+        if (kw.toLowerCase().indexOf(q) !== -1) score += Math.floor(kw.length / 2);
+      });
+      return { entry: entry, score: score };
+    });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored[0].score > 0 ? [scored[0].entry] : [];
+  }
+
+  /* ── 7. Render ───────────────────────────────────────────── */
+  var chat = document.getElementById('cb-chat');
+
+  function addMsg(html, who) {
+    var d = document.createElement('div');
+    d.className = 'cb-msg ' + (who === 'user' ? 'cb-user' : 'cb-bot');
+    d.innerHTML = html;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+    return d;
+  }
+
+  function renderAnswer(entry) {
+    var html = '<strong style="color:#ececec;font-size:11.5px;font-weight:700;">' + entry.title + '</strong>';
+    html += '<div style="color:#8e8ea0;font-size:10.5px;margin:4px 0 5px;line-height:1.6;">' + entry.summary + '</div>';
+    entry.clauses.forEach(function (c) {
+      var docLabel = c.docUrl
+        ? '<a class="cb-doc-link" href="' + c.docUrl + '" target="_blank" rel="noopener">' + c.doc + ' ↗</a>'
+        : c.doc;
+      html += '<div class="cb-clause">' +
+              '<span class="cb-clause-doc">' + docLabel + '</span>' +
+              '<span class="cb-clause-ref">▸ ' + c.ref + '</span>' +
+              '<span class="cb-clause-text">' + c.text + '</span>' +
+              '</div>';
+    });
+    html += '<div class="cb-sources">';
+    entry.sources.forEach(function (src) {
+      html += '<a class="cb-src" href="' + src.url + '" target="_blank" rel="noopener">' + src.label + '</a>';
+    });
+    html += '</div>';
+    var related = findRelatedPosts(entry);
+    if (related.length) {
+      html += buildRelatedBlock(related);
+    }
+    return html;
+  }
+
+  function buildRelatedBlock(posts) {
+    var block = '<div class="cb-related"><div class="cb-related-title">Related Posts on ShipPaulJobs</div>';
+    posts.forEach(function (post) {
+      block += '<a class="cb-related-link" href="' + post.url + '" target="_blank" rel="noopener">&#8594; ' + post.title + '</a>';
+    });
+    block += '</div>';
+    return block;
+  }
+
+  function appendSourcesAndRelated(bubble, query) {
+    var hits = search(query);
+    var extra = '';
+    if (hits.length) {
+      extra += '<div class="cb-sources">';
+      hits[0].sources.forEach(function (src) {
+        extra += '<a class="cb-src" href="' + src.url + '" target="_blank" rel="noopener">' + src.label + '</a>';
+      });
+      extra += '</div>';
+      var kbRelated = findRelatedPosts(hits[0]);
+      if (kbRelated.length) extra += buildRelatedBlock(kbRelated);
+    } else {
+      /* No KB match — fall back to direct query-based sitemap search */
+      var qRelated = findRelatedByQuery(query);
+      if (qRelated.length) extra += buildRelatedBlock(qRelated);
+    }
+    if (extra) bubble.innerHTML += extra;
+  }
+
+  /* ── 8. Handle Query ─────────────────────────────────────── */
+  /* ── ShipJobs search: published posts and document titles, built by .github/scripts/build_search_index.py.
+     The index (about 1 MB compressed) loads on the first question. ── */
+  var SJ_INDEX_URL = 'https://raw.githubusercontent.com/MaritimeCyber/General/main/Asset/data/search-index.json';
+  var SJ_STOP = {is:1,in:1,on:1,to:1,of:1,at:1,by:1,an:1,or:1,as:1,it:1,be:1,do:1,my:1,me:1,we:1,the:1,and:1,for:1,are:1,what:1,how:1,why:1,when:1,does:1,with:1,that:1,this:1,from:1,about:1,which:1,who:1,can:1,should:1,must:1,have:1,has:1,into:1,your:1,our:1,you:1,not:1,was:1,were:1,will:1,tell:1,please:1,more:1,
+    '무엇':1,'어떻게':1,'알려줘':1,'설명':1,'대해':1,'관련':1,'무엇인가요':1,'뭐야':1,'있나요':1};
+  /* Most posts are in English, so common Korean terms also search their English word. */
+  var SJ_KO = {'사이버':'cyber','보안':'security','선박':'ship vessel','규정':'regulation requirement','사고':'incident','공격':'attack','위협':'threat','취약점':'vulnerability','네트워크':'network','위성':'satellite','스타링크':'starlink','항해':'navigation','인증':'certification','선급':'class','조선소':'shipyard','선주':'shipowner','채용':'job career hiring','컨플라이언스':'compliance','위험':'risk','평가':'assessment','백업':'backup','로그':'log','원격':'remote','접근':'access','암호화':'encryption','해운':'shipping','항만':'port','교육':'training','침해':'breach','랜섬웨어':'ransomware','재밍':'jamming','스푸핑':'spoofing'};
+  var sjIndex = null, sjLoading = null;
+
+  function sjEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function sjTokens(s) { return (s.toLowerCase().match(/[a-z0-9][a-z0-9.\-]*[a-z0-9]|[a-z0-9]|[가-힣]+/g) || []); }
+  function sjQueryTerms(q) {
+    var seen = {}, out = [];
+    sjTokens(q).forEach(function (w) {
+      var kw = w.replace(/(은|는|이|가|을|를|의|에|에서|으로|로|과|와|도)$/, '');
+      var extra = SJ_KO[kw] ? SJ_KO[kw].split(' ') : [];
+      [w].concat(extra).forEach(function (x) {
+        if (x.length > 1 && !SJ_STOP[x] && !seen[x]) { seen[x] = 1; out.push(x); }
+      });
+    });
+    return out;
+  }
+  function sjLoad() {
+    if (sjIndex) return Promise.resolve(sjIndex);
+    if (sjLoading) return sjLoading;
+    sjLoading = fetch(SJ_INDEX_URL, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+      var df = {}, chunks = [];
+      d.posts.forEach(function (p, pi) {
+        p.c.forEach(function (text) {
+          var tf = {}, words = sjTokens(p.t + ' ' + p.l.join(' ') + ' ' + text);
+          words.forEach(function (w) { tf[w] = (tf[w] || 0) + 1; });
+          Object.keys(tf).forEach(function (w) { df[w] = (df[w] || 0) + 1; });
+          chunks.push({ p: pi, text: text, tf: tf, len: words.length });
+        });
+        p.titleWords = sjTokens(p.t + ' ' + p.l.join(' '));
+      });
+      var total = 0; chunks.forEach(function (c) { total += c.len; });
+      sjIndex = { posts: d.posts, docs: d.docs, chunks: chunks, df: df, avg: total / Math.max(chunks.length, 1) };
+      return sjIndex;
+    }).catch(function (e) { sjLoading = null; throw e; });
+    return sjLoading;
+  }
+  /* BM25 over passages; a post appears once, with its best passage. */
+  function sjSearch(ix, q) {
+    var terms = sjQueryTerms(q), N = ix.chunks.length, best = {};
+    if (!terms.length) return { posts: [], docs: [], terms: terms };
+    var idf = terms.map(function (w) { var n = ix.df[w] || 0; return n ? Math.log(1 + (N - n + 0.5) / (n + 0.5)) : 0; });
+    ix.chunks.forEach(function (c) {
+      var score = 0, matched = 0;
+      terms.forEach(function (w, i) {
+        var f = c.tf[w];
+        if (!f) return;
+        matched++;
+        score += idf[i] * (f * 2.2) / (f + 1.2 * (0.25 + 0.75 * c.len / ix.avg));
+      });
+      if (!matched) return;
+      var titleWords = ix.posts[c.p].titleWords;
+      terms.forEach(function (w, i) { if (titleWords.indexOf(w) !== -1) score += idf[i]; });
+      if (!best[c.p] || score > best[c.p].score) best[c.p] = { post: ix.posts[c.p], text: c.text, score: score, matched: matched };
+    });
+    var known = idf.filter(function (v) { return v > 0; }).length;
+    var need = known > 2 ? 2 : 1;
+    var posts = Object.keys(best).map(function (k) { return best[k]; }).filter(function (h) { return h.matched >= need; });
+    posts.sort(function (a, b) { return b.score - a.score; });
+    var docs = ix.docs.map(function (d) {
+      var w = sjTokens(d.t), n = terms.filter(function (x) { return w.indexOf(x) !== -1; }).length;
+      return { doc: d, n: n };
+    }).filter(function (x) { return x.n >= need; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3).map(function (x) { return x.doc; });
+    return { posts: posts.slice(0, 4), docs: docs, terms: terms };
+  }
+  function sjSnippet(text, terms) {
+    var lower = text.toLowerCase(), at = -1;
+    terms.forEach(function (w) { var i = lower.indexOf(w); if (i !== -1 && (at === -1 || i < at)) at = i; });
+    var start = Math.max(0, at - 90), part = text.slice(start, start + 280);
+    var html = sjEsc(part);
+    terms.forEach(function (w) {
+      html = html.replace(new RegExp('(^|[^a-z0-9가-힣])(' + w.replace(/[.\-]/g, '\\$&') + ')', 'ig'), '$1<strong style="color:#6fcfb0;">$2</strong>');
+    });
+    return (start > 0 ? '… ' : '') + html + (start + 280 < text.length ? ' …' : '');
+  }
+  function sjResultsHTML(res, title) {
+    var html = '';
+    if (res.posts.length) {
+      html += '<div class="cb-related"><div class="cb-related-title">' + title + '</div>';
+      res.posts.forEach(function (h) {
+        html += '<div style="margin-bottom:10px;"><a class="cb-gpt-url" style="font-weight:700;" href="' + sjEsc(h.post.u) + '" target="_blank" rel="noopener">' + sjEsc(h.post.t) + '</a>' +
+          '<div class="cb-gpt-text" style="font-size:10.5px;line-height:1.6;margin-top:3px;">' + sjSnippet(h.text, res.terms) + '</div>' +
+          '<div style="color:#5a5a6e;font-size:9px;margin-top:2px;">ShipPaulJobs · ' + sjEsc(h.post.d) + '</div></div>';
+      });
+      html += '</div>';
+    }
+    if (res.docs.length) {
+      html += '<div class="cb-related"><div class="cb-related-title">Reference documents</div>';
+      res.docs.forEach(function (d) {
+        html += '<a class="cb-related-link" href="' + sjEsc(d.u) + '" target="_blank" rel="noopener">&#8594; ' + sjEsc(d.t) + ' <span style="color:#5a5a6e;">(' + sjEsc(d.s) + ')</span></a>';
+      });
+      html += '</div>';
+    }
+    return html;
+  }
+  /* KB answer, if any, stays on top; passages from the posts follow in the same bubble. */
+  function sjAnswer(q, bubble, hadKb) {
+    sjLoad().then(function (ix) {
+      var res = sjSearch(ix, q), html = sjResultsHTML(res, 'From ShipPaulJobs posts');
+      if (hadKb) { if (html) bubble.insertAdjacentHTML('beforeend', html); }
+      else if (html) { bubble.innerHTML = html.replace('class="cb-related"', 'class="cb-related" style="border-top:none;margin-top:0;padding-top:0;"'); }
+      else {
+        bubble.innerHTML = '<div class="cb-gpt-text">ShipPaulJobs 글에서 이 질문에 맞는 내용을 찾지 못했습니다. 다른 표현이나 영어 키워드로 물어봐 주세요.</div>' +
+          '<button class="cb-connect-btn" onclick="cbRetryFree(' + sjEsc(JSON.stringify(q)) + ')" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.15);border-radius:6px;color:#c5c5c5;cursor:pointer;font-family:inherit;font-size:10px;margin-top:8px;padding:6px 10px;">일반 AI 답변 보기 (블로그 근거 아님)</button>';
+      }
+      chat.scrollTop = chat.scrollHeight;
+    }).catch(function () {
+      if (!hadKb) bubble.innerHTML = '<div class="cb-gpt-text">검색 자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>';
+    });
+  }
+
+  function handleQuery(q) {
+    if (!q.trim()) return;
+
+    /* ── Key input intercept: when waiting for API key in chat ── */
+    if (cbKeyMode) {
+      var _prov = cbKeyMode.provider;
+      document.getElementById('cb-input').value = '';
+      addMsg('🔑 ••••••••' + q.trim().slice(-4), 'user');
+      cbProcessKeyInput(_prov, q.trim());
+      return;
+    }
+
+    addMsg(q, 'user');
+    document.getElementById('cb-input').value = '';
+
+    /* ── Direct post-listing intent short-circuits KB/AI routing ── */
+    if (isListIntent(q)) {
+      addMsg(buildPostListAnswer(q), 'bot');
+      return;
+    }
+
+    if (ACTIVE_AI === 'gpt' || ACTIVE_AI === 'claude') {
+      var callFn    = ACTIVE_AI === 'gpt' ? callGPT    : callClaude;
+      var badgeLabel= ACTIVE_AI === 'gpt' ? 'GPT-4o-mini' : 'Claude · OpenRouter';
+      var aiName    = ACTIVE_AI === 'gpt' ? 'GPT'        : 'Claude';
+      /* secondary: the OTHER commercial AI, if its key is available */
+      var altCallFn = ACTIVE_AI === 'gpt'
+        ? (AI_KEY_CLAUDE ? callClaude : null)
+        : (AI_KEY_GPT   ? callGPT    : null);
+      var altBadge  = ACTIVE_AI === 'gpt' ? 'Claude · Retry' : 'GPT · Retry';
+      var bubble = addMsg('<span class="cb-thinking">● Thinking…</span>', 'bot');
+
+      function onSuccess(badge, text) {
+        bubble.innerHTML =
+          '<span class="cb-gpt-badge">' + badge + '</span><br><br>' +
+          '<span class="cb-gpt-text">' + renderGPTText(text) + '</span>';
+        appendSourcesAndRelated(bubble, q);
+        chat.scrollTop = chat.scrollHeight;
+      }
+
+      /* Final fallback after all commercial AI attempts failed */
+      function onAllFailed(errMsg) {
+        var isNet = errMsg && (errMsg.indexOf('fetch') !== -1 || errMsg.indexOf('network') !== -1);
+        var kbHits = search(q);
+        if (kbHits.length) {
+          bubble.innerHTML =
+            '<span style="color:#e07070;font-size:10px;">⚠ ' + aiName + ' 오류: ' + errMsg + '</span><br>' +
+            (isNet ? '<span style="color:#5a5a6e;font-size:9px;">openai.com에 연결할 수 없습니다 — OpenRouter 키로 전환을 권장합니다.</span><br>' : '') +
+            '<span style="color:#5a5a6e;font-size:9px;">내장 KB 결과로 대체합니다.</span>';
+          chat.scrollTop = chat.scrollHeight;
+          setTimeout(function () { addMsg(renderAnswer(kbHits[0]), 'bot'); }, 200);
+        } else {
+          /* No KB hit either — Pollinations → connect-AI prompt */
+          callFreeAI(q, null, function (text) {
+            bubble.innerHTML =
+              '<span style="color:#e07070;font-size:9px;">⚠ ' + aiName + ' 오류 — 무료 AI로 대체</span><br><br>' +
+              '<span class="cb-gpt-badge">AI · Free</span><br><br>' +
+              '<span class="cb-gpt-text">' + renderGPTText(text) + '</span>';
+            appendSourcesAndRelated(bubble, q);
+            chat.scrollTop = chat.scrollHeight;
+          }, function () {
+            var qRel = findRelatedByQuery(q);
+            var hint = isNet
+              ? '🌐 ' + aiName + ' 서버에 연결할 수 없습니다. OpenRouter로 전환하거나 네트워크를 확인하세요.'
+              : '🔑 API 키를 확인하고 🔑 Connect AI를 클릭하여 업데이트하세요.';
+            var html =
+              '<span style="color:#e07070;font-size:10px;">⚠ ' + aiName + ' API 오류: ' + errMsg + '</span><br>' +
+              '<span style="color:#5a5a6e;font-size:10px;">' + hint + '</span>';
+            if (qRel.length) html += buildRelatedBlock(qRel);
+            bubble.innerHTML = html;
+            chat.scrollTop = chat.scrollHeight;
+          });
+        }
+      }
+
+      /* Primary AI call → on error try secondary AI → on error onAllFailed */
+      function _doAICall(e26ctx) {
+        callFn(q, e26ctx, function (text) { onSuccess(badgeLabel, text); }, function (errMsg) {
+          if (altCallFn) {
+            bubble.innerHTML = '<span class="cb-thinking">● ' + altBadge + '로 재시도 중…</span>';
+            altCallFn(q, e26ctx, function (text) { onSuccess(altBadge, text); },
+                         function ()        { onAllFailed(errMsg); });
+          } else {
+            onAllFailed(errMsg);
+          }
+        });
+      }
+      var _e26f = isE26Query(q) ? findE26File(q) : null;
+      if (_e26f) {
+        fetchE26Content(_e26f, function (ctx) { _doAICall(ctx); });
+      } else {
+        _doAICall(null);
+      }
+    } else {
+      /* no AI key — built-in KB answer if any, plus passages from the blog */
+      var hits = search(q);
+      if (hits.length) {
+        sjAnswer(q, addMsg(renderAnswer(hits[0]), 'bot'), true);
+      } else {
+        sjAnswer(q, addMsg('<span class="cb-thinking">● Searching ShipPaulJobs…</span>', 'bot'), false);
+      }
+    }
+  }
+
+  /* ── 9. Init & Events ────────────────────────────────────── */
+  /* Clean up any leftover hardcoded keys from previous code versions */
+  (function () {
+    var stored = localStorage.getItem('cb_claude_key');
+    var oldKeys = [
+      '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',
+      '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'
+    ];
+    if (oldKeys.indexOf(stored) !== -1) {
+      localStorage.removeItem('cb_claude_key');
+      AI_KEY_CLAUDE = '';
+      ACTIVE_AI = AI_KEY_GPT ? 'gpt' : 'kb-only';
+    }
+  })();
+
+  loadPosts();
+  refreshAIUI();
+
+  addMsg(
+    'Hello — I\'m <strong style="color:#19c37d;">ShipJobs</strong>, the ShipPaul Intelligence bot. I answer from ShipPaulJobs posts and always show the source.<br>' +
+    '<span style="color:#8e8ea0;font-size:10.5px;">' +
+    'Ask about IACS UR E26/E27/Rec, BIMCO, NIS2, EU CRA, GDPR, IEC 62443, USCG, DNV, LR, BV, NK, CCS, RINA, KR, ABS, IMO, and more.<br>' +
+    'Each answer includes <strong style="color:#6fcfb0;">document · clause reference</strong> — click the document name to open the official source.<br>' +
+    'You can also ask me to <strong style="color:#6fcfb0;">list ShipPaulJobs posts</strong> on a topic — e.g. "list posts about Starlink" or "UR E26 관련 글 목록".<br>' +
+    (ACTIVE_AI !== 'kb-only'
+      ? '<span style="color:#19c37d;">✅ AI connected — any maritime cyber question will be answered.</span>'
+      : '<span style="color:#5a5a6e;">23 built-in regulations · all published ShipPaulJobs posts searched · AI 키 연결 시 ChatGPT/Claude 답변.</span>'
+    ) +
+    '</span>',
+    'bot'
+  );
+
+  document.getElementById('cb-ai-toggle').addEventListener('click', function () {
+    var panel = document.getElementById('cb-ai-panel');
+    var isHidden = panel.style.display === 'none' || panel.style.display === '';
+    panel.style.display = isHidden ? 'block' : 'none';
+  });
+
+  document.getElementById('cb-claude-save').addEventListener('click', function () {
+    var val = document.getElementById('cb-claude-input').value.trim();
+    if (!val) { document.getElementById('cb-ai-panel').style.display = 'none'; return; }
+    if (val.indexOf('sk-or-v1-') !== 0) {
+      document.getElementById('cb-claude-input').style.borderColor = 'rgba(220,80,80,0.7)';
+      return;
+    }
+    var saveBtn = document.getElementById('cb-claude-save');
+    saveBtn.textContent = 'Testing…';
+    saveBtn.disabled = true;
+    fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + val,
+        'HTTP-Referer': 'https://www.shippauljobs.com',
+        'X-Title': 'ShipJobs'
+      },
+      body: JSON.stringify({
+        model: 'meta-llama/llama-3.1-8b-instruct:free',
+        max_tokens: 5,
+        messages: [{ role: 'user', content: 'hi' }]
+      })
+    })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+    .then(function (res) {
+      saveBtn.textContent = 'Save';
+      saveBtn.disabled = false;
+      var hasContent = res.ok && res.data.choices && res.data.choices[0] &&
+                       res.data.choices[0].message && res.data.choices[0].message.content;
+      if (hasContent) {
+        AI_KEY_CLAUDE = val;
+        ACTIVE_AI = 'claude';
+        localStorage.setItem('cb_claude_key', val);
+        document.getElementById('cb-claude-input').value = '';
+        document.getElementById('cb-claude-input').style.borderColor = '';
+        document.getElementById('cb-ai-panel').style.display = 'none';
+        refreshAIUI();
+        addMsg('🤖 <strong style="color:#19c37d;">OpenRouter connected.</strong> All questions — including topics outside the built-in KB — will be answered by AI.', 'bot');
+      } else {
+        var errMsg = (res.data.error && res.data.error.message) || 'No valid response from API';
+        document.getElementById('cb-claude-input').style.borderColor = 'rgba(220,80,80,0.7)';
+        document.getElementById('cb-claude-input').value = '';
+        addMsg('⚠ Key test failed: <span style="color:#e07070;">' + errMsg + '</span><br><span style="color:#5a5a6e;font-size:10px;">Need a valid key → <a style="color:#19c37d;" href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a> (free account available).</span>', 'bot');
+      }
+    })
+    .catch(function () {
+      /* Network error — save without validation */
+      saveBtn.textContent = 'Save';
+      saveBtn.disabled = false;
+      AI_KEY_CLAUDE = val;
+      ACTIVE_AI = 'claude';
+      localStorage.setItem('cb_claude_key', val);
+      document.getElementById('cb-claude-input').value = '';
+      document.getElementById('cb-ai-panel').style.display = 'none';
+      refreshAIUI();
+      addMsg('🟣 Key saved (could not verify — network error). Test with a question.', 'bot');
+    });
+  });
+
+  document.getElementById('cb-claude-clear').addEventListener('click', function () {
+    AI_KEY_CLAUDE = '';
+    ACTIVE_AI = AI_KEY_GPT ? 'gpt' : 'kb-only';
+    localStorage.removeItem('cb_claude_key');
+    refreshAIUI();
+    addMsg('OpenRouter key removed. KB-only mode.', 'bot');
+  });
+
+  document.getElementById('cb-api-save').addEventListener('click', function () {
+    var val = document.getElementById('cb-api-input').value.trim();
+    if (!val || val.indexOf('sk-') !== 0) {
+      document.getElementById('cb-api-input').style.borderColor = 'rgba(220,80,80,0.7)';
+      return;
+    }
+    var saveBtn = document.getElementById('cb-api-save');
+    saveBtn.textContent = 'Testing…';
+    saveBtn.disabled = true;
+    fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + val },
+      body: JSON.stringify({ model: 'gpt-4o-mini', max_tokens: 5, messages: [{ role: 'user', content: 'hi' }] })
+    })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+    .then(function (res) {
+      saveBtn.textContent = 'Save';
+      saveBtn.disabled = false;
+      var hasContent = res.ok && res.data.choices && res.data.choices[0] &&
+                       res.data.choices[0].message && res.data.choices[0].message.content;
+      if (hasContent) {
+        AI_KEY_GPT = val;
+        ACTIVE_AI = 'gpt';
+        localStorage.setItem('cb_oai_key', val);
+        document.getElementById('cb-api-input').value = '';
+        document.getElementById('cb-api-input').style.borderColor = '';
+        document.getElementById('cb-ai-panel').style.display = 'none';
+        refreshAIUI();
+        addMsg('🟢 <strong style="color:#19c37d;">GPT-4o-mini connected.</strong> All questions — including topics outside the built-in KB — will be answered by ChatGPT.', 'bot');
+      } else {
+        var errMsg = (res.data.error && res.data.error.message) || 'No valid response from API';
+        document.getElementById('cb-api-input').style.borderColor = 'rgba(220,80,80,0.7)';
+        document.getElementById('cb-api-input').value = '';
+        addMsg('⚠ Key test failed: <span style="color:#e07070;">' + errMsg + '</span><br><span style="color:#5a5a6e;font-size:10px;">Get a key at <a style="color:#19c37d;" href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com/api-keys</a>.</span>', 'bot');
+      }
+    })
+    .catch(function () {
+      saveBtn.textContent = 'Save';
+      saveBtn.disabled = false;
+      AI_KEY_GPT = val;
+      ACTIVE_AI = 'gpt';
+      localStorage.setItem('cb_oai_key', val);
+      document.getElementById('cb-api-input').value = '';
+      document.getElementById('cb-ai-panel').style.display = 'none';
+      refreshAIUI();
+      addMsg('🟢 Key saved (could not verify — network error). Test with a question.', 'bot');
+    });
+  });
+
+  document.getElementById('cb-api-clear').addEventListener('click', function () {
+    AI_KEY_GPT = '';
+    ACTIVE_AI = AI_KEY_CLAUDE ? 'claude' : 'kb-only';
+    localStorage.removeItem('cb_oai_key');
+    refreshAIUI();
+    addMsg('GPT key removed. Switched to ' + (AI_KEY_CLAUDE ? 'OpenRouter mode.' : 'KB-only mode.'), 'bot');
+  });
+
+  document.querySelectorAll('.cb-chip').forEach(function (btn) {
+    btn.addEventListener('click', function () { handleQuery(btn.getAttribute('data-q')); });
+  });
+
+  document.getElementById('cb-send').addEventListener('click', function () {
+    handleQuery(document.getElementById('cb-input').value);
+  });
+
+  document.getElementById('cb-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') handleQuery(this.value);
+  });
+
+})();
+</script>
