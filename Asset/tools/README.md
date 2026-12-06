@@ -6,6 +6,8 @@ More: https://www.shippauljobs.com/p/visitor-intel.html#spj-inventory
 
 | File | For | Run |
 |---|---|---|
+| `SPJ-Asset-Inventory-mac.zip` | macOS | unzip, double-click `SPJ Asset Inventory.command` (first time: System Settings > Privacy & Security > Open Anyway) |
+| `SPJ-Asset-Inventory.cmd` | Windows 10/11 | double-click (first time: More info > Run anyway) |
 | `spj-inventory.sh` | macOS, Linux | `bash spj-inventory.sh` |
 | `spj-inventory.ps1` | Windows 10/11 (PowerShell 5.1+) | `powershell -ExecutionPolicy Bypass -File .\spj-inventory.ps1` |
 

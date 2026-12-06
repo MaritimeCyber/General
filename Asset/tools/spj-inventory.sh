@@ -216,4 +216,5 @@ echo "Done: 1 computer, $NBR other devices, $SWN software items."
 echo "Report: $BASE.html"
 echo "CSV:    $BASE.csv"
 if [ $OPEN = 0 ]; then :; elif [ $PLAT = mac ]; then open "$BASE.html" 2>/dev/null; elif have xdg-open; then xdg-open "$BASE.html" >/dev/null 2>&1 & fi
+case "$0" in *.command) if [ -t 0 ]; then echo; echo "The report is open in your browser. You can close this window."; read -r -p "Press Return to close... " _; fi ;; esac
 exit 0

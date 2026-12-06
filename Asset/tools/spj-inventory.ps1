@@ -171,3 +171,4 @@ Write-Host "Done: 1 computer, $nD other devices, $nS software items."
 Write-Host "Report: $Base.html"
 Write-Host "CSV:    $Base.csv"
 if (-not $NoOpen) { Start-Process "$Base.html" }
+if ($env:SPJ_SELF -and -not $env:CI) { Write-Host ''; Write-Host 'The report is open in your browser. You can close this window.'; Read-Host 'Press Enter to close' | Out-Null }
