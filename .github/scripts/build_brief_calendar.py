@@ -25,6 +25,7 @@ SPLIT = [
      "Every ShipPaulJobs Cyber Brief issue on its publish date\\, with a link to read it. https://www.shippauljobs.com/p/cyber-brief.html"),
 ]
 PREFIX = re.compile(r"^ShipPaulJobs Weekly (Cyber|AI) Brief,[^:]*:\s*")
+SUFFIX = re.compile(r"\s*\|\s*[^|]*Brief[^|]*$")  # 2026-12-11: titles now end with " | ShipPaulJobs ... Brief, <Month> Week <W>, <YYYY>"
 WEEK = re.compile(r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+Week\s+(\d)[^0-9]*(\d{4})")
 
 
@@ -76,7 +77,7 @@ def events(label, name):
             "LAST-MODIFIED:%s" % stamp(e["updated"]["$t"]),
             "DTSTART;VALUE=DATE:%s" % day.strftime("%Y%m%d"),
             "DTEND;VALUE=DATE:%s" % (day + timedelta(days=1)).strftime("%Y%m%d"),
-            "SUMMARY:%s" % text("[%s] %s" % (name, PREFIX.sub("", title))),
+            "SUMMARY:%s" % text("[%s] %s" % (name, SUFFIX.sub("", PREFIX.sub("", title)))),
             "DESCRIPTION:%s" % text("%s\n%s\nRead it on ShipPaulJobs: %s" % (title, week, link)),
             "URL:%s" % link,
             "CATEGORIES:%s" % text(name),
