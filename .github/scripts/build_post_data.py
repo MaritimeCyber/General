@@ -13,7 +13,7 @@ post-meta.json holds, per post id, only what the theme used to take from the ful
   a  = the author's member <img> tag (Asset/img/member/...)
   im = the first other image URL (list thumbnails)
   yt = the first YouTube video id
-  d  = the post's data lines (<!--RW|...-->, <!--MT|...-->, <!--TI|...-->)
+  d  = the post's data lines (<!--RW|...-->, <!--MT|...-->, <!--TI|...-->, <!--OB|...--> Orders Brief)
   s  = a short plain-text preview (home top-up cards)
   up = the post's "updated" stamp (cache key)
 Files are kept when the blog looks unreachable, and rewritten only when they change.
@@ -36,7 +36,7 @@ UA = {"User-Agent": "ShipPaulJobs post data builder"}
 MIN_POSTS = 100
 PREVIEW_CHARS = 400
 DOC_TYPES = {".pdf", ".docx", ".doc", ".pptx", ".xlsx"}
-DATA_LINE = re.compile(r"<!--(?:RW|MT|TI)\|[\s\S]*?-->")
+DATA_LINE = re.compile(r"<!--(?:RW|MT|TI|OB)\|[\s\S]*?-->")
 MEMBER_IMG = re.compile(r"<img\s[^>]*Asset/img/member/[^>]*>", re.I)
 IMG_SRC = re.compile(r"<img\s[^>]*src=[\"']([^\"']+)[\"']", re.I)
 YT = re.compile(r"(?:youtube\.com/embed/|youtu\.be/)([a-zA-Z0-9_-]{11})")
