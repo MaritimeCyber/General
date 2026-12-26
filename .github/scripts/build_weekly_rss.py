@@ -56,7 +56,10 @@ def fetch(label):
 
 def clean_summary(raw, limit=500):
     """Blogger summary feed returns truncated raw HTML; strip tags to a plain-text snippet."""
-    text = TAGS.sub(" ", raw or "")
+    text = raw or ""
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)   # complete HTML comments
+    text = re.sub(r"<!--.*$", " ", text, flags=re.S)       # truncated/unclosed comment (feed cut mid-comment)
+    text = TAGS.sub(" ", text)
     text = html.unescape(text)
     text = re.sub(r"\s+", " ", text).strip()
     if len(text) > limit:
