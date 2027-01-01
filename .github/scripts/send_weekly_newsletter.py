@@ -7,7 +7,8 @@ sends a Brevo email campaign to the subscriber list that the sidebar signup form
 
 This is the free, fully-automatic path: Brevo has no turnkey RSS-to-email on the free plan, so
 we do programmatically what the free campaign UI allows (create a regular campaign, send to a
-list). Brevo adds the required unsubscribe link and address footer to campaigns automatically.
+list). The template includes an explicit {{ unsubscribe }} link; Brevo resolves it per
+recipient and still appends the required sender postal address to campaigns automatically.
 
 Runs in GitHub Actions on a weekly schedule. Secrets/config come from the environment:
   BREVO_API_KEY       (required, secret)   Brevo v3 API key
@@ -427,7 +428,15 @@ def render_html(items, label, shorts=None):
         + _shorts_block(shorts or [])
         + _subscribe_block()
         + _linkedin_block()
-        + '<div style="font-size:11px;color:#8aa0b5;text-align:center;line-height:1.6;margin:20px 0 0;">You are receiving this because you subscribed on shippauljobs.com.</div>'
+        # Explicit, on-brand unsubscribe link. Brevo replaces {{ unsubscribe }}
+        # with the per-recipient unsubscribe URL at send time; it still appends
+        # the legally required sender postal address below this.
+        + '<div style="font-size:11px;color:#8aa0b5;text-align:center;line-height:1.6;margin:20px 0 0;">'
+          'You are receiving this because you subscribed on shippauljobs.com.<br>'
+          '<a href="{{ unsubscribe }}" style="color:#8aa0b5;text-decoration:underline;">Unsubscribe</a>'
+          ' &nbsp;&middot;&nbsp; '
+          '<a href="' + esc(WEEKLY_PAGE) + '" style="color:#8aa0b5;text-decoration:underline;">Manage on the website</a>'
+          '</div>'
         '</div>'
     )
 
