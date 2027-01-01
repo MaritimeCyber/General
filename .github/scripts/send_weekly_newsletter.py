@@ -348,7 +348,7 @@ def _subscribe_block():
         '<div style="text-align:center;background:#eef6f3;border-radius:12px;padding:20px 22px;margin:24px 0 0;">'
         '<div style="font-size:15px;font-weight:800;color:#0a2342;margin:0 0 4px;">Know someone who\u2019d find this useful?</div>'
         '<div style="font-size:13px;color:#4a6080;line-height:1.6;margin:0 0 12px;">Forward this email, or send them the free signup page.</div>'
-        f'<a href="{page}" style="display:inline-block;background:#1a9e82;color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;padding:10px 22px;border-radius:9px;">Subscribe to Maritime Weekly &rarr;</a>'
+        f'<a href="{page}" style="display:inline-block;background:#1a9e82;color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;padding:10px 22px;border-radius:9px;">Share the signup page &rarr;</a>'
         '</div>'
     )
 
